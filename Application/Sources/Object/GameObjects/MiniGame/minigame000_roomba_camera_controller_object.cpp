@@ -62,9 +62,16 @@ void minigame000::roomba_camera_controller_object::set_target(const std::shared_
 		focus = target->get_focus_point();
 }
 
-void minigame000::roomba_camera_controller_object::fixed_update(float elapsed_time)
+void minigame000::roomba_camera_controller_object::update(float elapsed_time)
 {
-	base::fixed_update(elapsed_time);
+	base::update(elapsed_time);
+
+	update_input(elapsed_time);
+}
+
+void minigame000::roomba_camera_controller_object::post_update(float elapsed_time)
+{
+	base::post_update(elapsed_time);
 
 	if (!target || !camera)
 		return;
@@ -73,19 +80,46 @@ void minigame000::roomba_camera_controller_object::fixed_update(float elapsed_ti
 	{
 		case states::entry:
 		{
-			fixed_update_entry(elapsed_time);
+			post_update_entry(elapsed_time);
 			break;
 		}
 		default:
 		{
-			fixed_update_default(elapsed_time);
+			post_update_default(elapsed_time);
 			break;
 		}
 	}
 }
 
-void minigame000::roomba_camera_controller_object::fixed_update_entry(float elapsed_time)
+void minigame000::roomba_camera_controller_object::update_input(float elapsed_time)
 {
+	if (!input_purmit_flag)
+		return;
+
+	//	旋回加速処理
+	math::float2 move;
+	move.x = input::get_key_value(mouse::axis_states::x);
+	move.y = input::get_key_value(mouse::axis_states::y);
+
+	//	右スティックはマウスの移動量に換算する
+	move.x += input::get_key_value(gamepad::axis_states::right_x) * stick_move_per_second * elapsed_time;
+	move.y -= input::get_key_value(gamepad::axis_states::right_y) * stick_move_per_second * elapsed_time;
+	float move_length = (move.x * move.x + move.y * move.y);
+	if (move_length > 0.001f * 0.001f)
+	{
+		disengage_direction.x += math::angle::to_radian(move.y) * mouse_sensitivity;
+		disengage_direction.y += math::angle::to_radian(move.x) * mouse_sensitivity;
+
+		disengage_direction.x = math::clamp(disengage_direction.x, pitch_limit_angle.x, pitch_limit_angle.y);
+		disengage_direction.y = math::angle::normalize(disengage_direction.y);
+	}
+}
+
+void minigame000::roomba_camera_controller_object::post_update_entry(float elapsed_time)
+{
+	//	補間係数
+	float disengage_rate = system_units::convert_rate(update_disengage_direction_rate, elapsed_time);
+
 	//	旋回処理
 	{
 		//	とりあえず旋回処理をさせる
@@ -93,7 +127,7 @@ void minigame000::roomba_camera_controller_object::fixed_update_entry(float elap
 		disengage_direction.y += ((math::constants<double>::pi * 0.25)) * elapsed_time;
 
 		auto camera_rotation = camera->get_world_rotation();
-		camera_rotation = math::slerp(camera_rotation, disengage_direction.to_quaternion(), update_disengage_direction_rate);
+		camera_rotation = math::slerp(camera_rotation, disengage_direction.to_quaternion(), disengage_rate);
 
 		auto camera_rotator = math::rotatord(camera_rotation);
 		camera_rotator.z = 0.0f;
@@ -115,12 +149,14 @@ void minigame000::roomba_camera_controller_object::fixed_update_entry(float elap
 	}
 }
 
-void minigame000::roomba_camera_controller_object::fixed_update_default(float elapsed_time)
+void minigame000::roomba_camera_controller_object::post_update_default(float elapsed_time)
 {
 	//	フォーカスポイント算出
 	math::vector3d new_focus = target->get_focus_point();
 
-	float update_focus_rate = update_focus_rate_inner;
+	//	補間係数
+	float update_focus_rate = system_units::convert_rate(update_focus_rate_inner, elapsed_time);
+	float disengage_rate = system_units::convert_rate(update_disengage_direction_rate, elapsed_time);
 
 	//	フォーカス距離算出
 	focus_distance = math::clamp(current_distance, minimum_distance, maximum_distance);
@@ -144,7 +180,7 @@ void minigame000::roomba_camera_controller_object::fixed_update_default(float el
 	//	旋回処理
 	{
 		auto camera_rotation = camera->get_world_rotation();
-		camera_rotation = math::slerp(camera_rotation, disengage_direction.to_quaternion(), update_disengage_direction_rate);
+		camera_rotation = math::slerp(camera_rotation, disengage_direction.to_quaternion(), disengage_rate);
 
 		auto camera_rotator = math::rotatord(camera_rotation);
 		camera_rotator.z = 0.0f;
@@ -197,32 +233,6 @@ void minigame000::roomba_camera_controller_object::fixed_update_default(float el
 
 		rate = math::easing::calculate(update_fov_rate_inner, fov_ease);
 		camera->get_camera()->get_parameters().fov_y = static_cast<float>(math::lerp(fov_range.x, fov_range.y, static_cast<double>(rate)));
-	}
-}
-
-void minigame000::roomba_camera_controller_object::update(float elapsed_time)
-{
-	base::update(elapsed_time);
-
-	if (!input_purmit_flag)
-		return;
-
-	//	旋回加速処理
-	math::float2 move;
-	move.x = input::get_key_value(mouse::axis_states::x);
-	move.y = input::get_key_value(mouse::axis_states::y);
-
-	//	右スティックはマウスの移動量に換算する
-	move.x += input::get_key_value(gamepad::axis_states::right_x) * stick_move_per_second * elapsed_time;
-	move.y -= input::get_key_value(gamepad::axis_states::right_y) * stick_move_per_second * elapsed_time;
-	float move_length = (move.x * move.x + move.y * move.y);
-	if (move_length > 0.001f * 0.001f)
-	{
-		disengage_direction.x += math::angle::to_radian(move.y) * mouse_sensitivity;
-		disengage_direction.y += math::angle::to_radian(move.x) * mouse_sensitivity;
-
-		disengage_direction.x = math::clamp(disengage_direction.x, pitch_limit_angle.x, pitch_limit_angle.y);
-		disengage_direction.y = math::angle::normalize(disengage_direction.y);
 	}
 }
 

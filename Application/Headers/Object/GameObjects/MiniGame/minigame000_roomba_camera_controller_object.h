@@ -39,8 +39,8 @@ namespace minigame000
 		roomba_camera_controller_object(std::string_view name);
 		~roomba_camera_controller_object() override;
 
-		void fixed_update(float elapsed_time) override;
 		void update(float elapsed_time) override;
+		void post_update(float elapsed_time) override;
 
 		void on_finalize() override;
 
@@ -51,8 +51,9 @@ namespace minigame000
 		void change_state(states state);
 
 	private:
-		void fixed_update_entry(float elapsed_time);
-		void fixed_update_default(float elapsed_time);
+		void update_input(float elapsed_time);
+		void post_update_entry(float elapsed_time);
+		void post_update_default(float elapsed_time);
 
 	private:
 		std::shared_ptr<roomba_object> target;		//	í«è]ëŒè€
