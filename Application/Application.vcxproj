@@ -98,6 +98,7 @@
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Platform)'=='x64'">
     <ClCompile>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>stdafx_application.h</PrecompiledHeaderFile>
       <ForcedIncludeFiles>stdafx_application.h</ForcedIncludeFiles>

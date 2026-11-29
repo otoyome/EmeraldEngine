@@ -4,6 +4,9 @@
     <ClCompile Include="Sources\Math\exponential_quaternion.cpp">
       <Filter>Sources\Math</Filter>
     </ClCompile>
+    <ClCompile Include="Sources\Math\gradient_band.cpp">
+      <Filter>Sources\Math</Filter>
+    </ClCompile>
     <ClCompile Include="Sources\Math\matrix.cpp">
       <Filter>Sources\Math</Filter>
     </ClCompile>
@@ -40,6 +43,9 @@
       <Filter>Headers\Math</Filter>
     </ClInclude>
     <ClInclude Include="Headers\Math\exponential_quaternion.h">
+      <Filter>Headers\Math</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\Math\gradient_band.h">
       <Filter>Headers\Math</Filter>
     </ClInclude>
     <ClInclude Include="Headers\Math\interpolation.h">

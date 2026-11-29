@@ -237,6 +237,7 @@
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <PrecompiledHeader>
       </PrecompiledHeader>
       <WarningLevel>Level3</WarningLevel>
@@ -261,6 +262,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='DebugEditor|Win32'">
     <ClCompile>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <PrecompiledHeader>
       </PrecompiledHeader>
       <WarningLevel>Level3</WarningLevel>
@@ -285,6 +287,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Develop|Win32'">
     <ClCompile>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <PrecompiledHeader>
       </PrecompiledHeader>
       <WarningLevel>Level3</WarningLevel>
@@ -309,6 +312,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='DevelopEditor|Win32'">
     <ClCompile>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <PrecompiledHeader>
       </PrecompiledHeader>
       <WarningLevel>Level3</WarningLevel>
@@ -333,6 +337,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>stdafx.h</PrecompiledHeaderFile>
       <ForcedIncludeFiles>stdafx.h</ForcedIncludeFiles>
@@ -340,6 +345,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='DebugEditor|x64'">
     <ClCompile>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>stdafx.h</PrecompiledHeaderFile>
       <ForcedIncludeFiles>stdafx.h</ForcedIncludeFiles>
@@ -347,6 +353,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Develop|x64'">
     <ClCompile>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>stdafx.h</PrecompiledHeaderFile>
       <ForcedIncludeFiles>stdafx.h</ForcedIncludeFiles>
@@ -354,6 +361,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='DevelopEditor|x64'">
     <ClCompile>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>stdafx.h</PrecompiledHeaderFile>
       <ForcedIncludeFiles>stdafx.h</ForcedIncludeFiles>
@@ -361,6 +369,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <ClCompile>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <WarningLevel>Level3</WarningLevel>
       <PrecompiledHeader>
       </PrecompiledHeader>
@@ -385,6 +394,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='ReleaseEditor|Win32'">
     <ClCompile>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <WarningLevel>Level3</WarningLevel>
       <PrecompiledHeader>
       </PrecompiledHeader>
@@ -409,6 +419,7 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>stdafx.h</PrecompiledHeaderFile>
       <ForcedIncludeFiles>stdafx.h</ForcedIncludeFiles>
@@ -416,31 +427,70 @@
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='ReleaseEditor|x64'">
     <ClCompile>
+      <ObjectFileName>$(IntDir)%(RelativeDir)</ObjectFileName>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>stdafx.h</PrecompiledHeaderFile>
       <ForcedIncludeFiles>stdafx.h</ForcedIncludeFiles>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="..\External\im-neo-sequencer\imgui_neo_internal.cpp" />
-    <ClCompile Include="..\External\im-neo-sequencer\imgui_neo_sequencer.cpp" />
-    <ClCompile Include="..\External\ImguiCurveEditor\ImGuiCurveEditor.cpp" />
-    <ClCompile Include="..\External\ImGuiExternal\imgui_external.cpp" />
-    <ClCompile Include="..\External\ImGuizmo\GraphEditor.cpp" />
-    <ClCompile Include="..\External\ImGuizmo\ImCurveEdit.cpp" />
-    <ClCompile Include="..\External\ImGuizmo\ImGradient.cpp" />
-    <ClCompile Include="..\External\ImGuizmo\ImGuizmo.cpp" />
-    <ClCompile Include="..\External\ImGuizmo\ImSequencer.cpp" />
-    <ClCompile Include="..\External\imgui\imgui.cpp" />
-    <ClCompile Include="..\External\imgui\imgui_draw.cpp" />
-    <ClCompile Include="..\External\imgui\imgui_impl_dx11.cpp" />
-    <ClCompile Include="..\External\imgui\imgui_impl_win32.cpp" />
-    <ClCompile Include="..\External\imgui\imgui_ja_gryph_ranges.cpp" />
-    <ClCompile Include="..\External\imgui\imgui_tables.cpp" />
-    <ClCompile Include="..\External\imgui\imgui_widgets.cpp" />
-    <ClCompile Include="..\External\implot\implot.cpp" />
-    <ClCompile Include="..\External\implot\implot_items.cpp" />
-    <ClCompile Include="..\External\imtimeline\ImTimeline.cpp" />
+    <ClCompile Include="..\External\im-neo-sequencer\imgui_neo_internal.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\External\im-neo-sequencer\imgui_neo_sequencer.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\External\ImguiCurveEditor\ImGuiCurveEditor.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\External\ImGuiExternal\imgui_external.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\External\ImGuizmo\GraphEditor.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\External\ImGuizmo\ImCurveEdit.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\External\ImGuizmo\ImGradient.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\External\ImGuizmo\ImGuizmo.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\External\ImGuizmo\ImSequencer.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\External\imgui\imgui.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\External\imgui\imgui_draw.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\External\imgui\imgui_impl_dx11.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\External\imgui\imgui_impl_win32.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\External\imgui\imgui_ja_gryph_ranges.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\External\imgui\imgui_tables.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\External\imgui\imgui_widgets.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\External\implot\implot.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\External\implot\implot_items.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="..\External\imtimeline\ImTimeline.cpp">
+      <ObjectFileName>$(IntDir)</ObjectFileName>
+    </ClCompile>
     <ClCompile Include="Sources\Editor\editor_camera.cpp" />
     <ClCompile Include="Sources\Editor\editor_items.cpp" />
     <ClCompile Include="Sources\Editor\editor_items_animation.cpp" />

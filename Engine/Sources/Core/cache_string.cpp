@@ -57,27 +57,16 @@ core::cache_string::cache_string(std::wstring_view value)
 
 core::cache_string::cache_string(const core::cache_string& other)
 : value(other.value)
-, cache_hash(other.cache_hash)
+, hash(other.hash)
 {
 }
 
 core::cache_string::cache_string(core::cache_string&& other) noexcept
 : value(std::move(other.value))
-, cache_hash(other.cache_hash)
+, hash(other.hash)
 , caches(std::move(other.caches))
 {
-	other.reset_moved();
-}
-
-void core::cache_string::clear()
-{
-	if (value.empty())
-		return;
-
-	value.clear();
-	update_hash();
-
-	invalidate();
+	other.clear();
 }
 
 void core::cache_string::assign(std::string value)
@@ -88,7 +77,7 @@ void core::cache_string::assign(std::string value)
 	this->value = std::move(value);
 	update_hash();
 
-	invalidate();
+	cache_clear();
 }
 
 void core::cache_string::assign(std::string_view value)
@@ -99,7 +88,7 @@ void core::cache_string::assign(std::string_view value)
 	this->value.assign(value);
 	update_hash();
 
-	invalidate();
+	cache_clear();
 }
 
 void core::cache_string::assign(const char* value)
@@ -112,7 +101,7 @@ void core::cache_string::assign(const char* value)
 	this->value = value;
 	update_hash();
 
-	invalidate();
+	cache_clear();
 }
 
 void core::cache_string::assign(std::wstring_view value)
@@ -138,23 +127,23 @@ const char* core::cache_string::c_str() const
 
 std::size_t core::cache_string::get_hash() const
 {
-	return cache_hash;
+	return hash;
 }
 
-void core::cache_string::invalidate()
+void core::cache_string::cache_clear()
 {
 	caches.clear();
 }
 
 void core::cache_string::update_hash()
 {
-	cache_hash = value.empty() ? 0 : static_cast<std::size_t>(core::generate_hash(value));
+	hash = value.empty() ? 0 : static_cast<std::size_t>(core::generate_hash(value));
 }
 
-void core::cache_string::reset_moved()
+void core::cache_string::clear()
 {
 	value.clear();
-	cache_hash = 0;
+	hash = 0;
 	caches.clear();
 }
 
@@ -236,9 +225,9 @@ core::cache_string& core::cache_string::operator=(core::cache_string&& other) no
 	if (this != &other)
 	{
 		value = std::move(other.value);
-		cache_hash = other.cache_hash;
+		hash = other.hash;
 		caches = std::move(other.caches);
-		other.reset_moved();
+		other.clear();
 	}
 	return *this;
 }
@@ -250,7 +239,7 @@ core::cache_string& core::cache_string::operator+=(const char* value)
 	this->value += value;
 	update_hash();
 
-	invalidate();
+	cache_clear();
 
 	return *this;
 }
@@ -260,7 +249,7 @@ core::cache_string& core::cache_string::operator+=(std::string_view value)
 	this->value += value;
 	update_hash();
 
-	invalidate();
+	cache_clear();
 
 	return *this;
 }
@@ -270,7 +259,7 @@ core::cache_string& core::cache_string::operator+=(char value)
 	this->value += value;
 	update_hash();
 
-	invalidate();
+	cache_clear();
 
 	return *this;
 }

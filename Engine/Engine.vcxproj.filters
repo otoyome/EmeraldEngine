@@ -208,6 +208,12 @@
     <Filter Include="Headers\System\BehaviorTree">
       <UniqueIdentifier>{16213654-ea52-427f-b93d-0078ad90f3b5}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Headers\System\StateGraph">
+      <UniqueIdentifier>{5a9d3c71-2e4b-4f86-a1c0-8b7e6d2f9a43}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Sources\System\StateGraph">
+      <UniqueIdentifier>{c84f1e26-7b3a-4d59-9e02-3f6a5b8d1c74}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Headers\Texture">
       <UniqueIdentifier>{cf8a9b6d-ae7a-47ee-8135-9638efd510c6}</UniqueIdentifier>
     </Filter>
@@ -570,6 +576,33 @@
     <ClInclude Include="Headers\System\finite_state_machine.h">
       <Filter>Headers\System</Filter>
     </ClInclude>
+    <ClInclude Include="Headers\System\state_graph.h">
+      <Filter>Headers\System</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\System\StateGraph\blend_tree.h">
+      <Filter>Headers\System\StateGraph</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\System\StateGraph\cross_fade.h">
+      <Filter>Headers\System\StateGraph</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\System\StateGraph\desc.h">
+      <Filter>Headers\System\StateGraph</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\System\StateGraph\layer.h">
+      <Filter>Headers\System\StateGraph</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\System\StateGraph\node.h">
+      <Filter>Headers\System\StateGraph</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\System\StateGraph\state_clock.h">
+      <Filter>Headers\System\StateGraph</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\System\StateGraph\time_units.h">
+      <Filter>Headers\System\StateGraph</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\System\StateGraph\variable_container.h">
+      <Filter>Headers\System\StateGraph</Filter>
+    </ClInclude>
     <ClInclude Include="Headers\Core\fixed_size_pool.h">
       <Filter>Headers\Core</Filter>
     </ClInclude>
@@ -931,6 +964,27 @@
     </ClCompile>
     <ClCompile Include="Sources\System\finite_state_machine.cpp">
       <Filter>Sources\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\System\state_graph.cpp">
+      <Filter>Sources\System</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\System\StateGraph\blend_tree.cpp">
+      <Filter>Sources\System\StateGraph</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\System\StateGraph\cross_fade.cpp">
+      <Filter>Sources\System\StateGraph</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\System\StateGraph\layer.cpp">
+      <Filter>Sources\System\StateGraph</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\System\StateGraph\node.cpp">
+      <Filter>Sources\System\StateGraph</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\System\StateGraph\state_clock.cpp">
+      <Filter>Sources\System\StateGraph</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\System\StateGraph\variable_container.cpp">
+      <Filter>Sources\System\StateGraph</Filter>
     </ClCompile>
     <ClCompile Include="Sources\Core\fixed_size_pool.cpp">
       <Filter>Sources\Core</Filter>

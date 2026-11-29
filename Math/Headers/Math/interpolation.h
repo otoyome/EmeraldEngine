@@ -187,3 +187,5 @@ namespace math
 	}
 
 }	//	namespace math
+
+#include "gradient_band.h"

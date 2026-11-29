@@ -50,19 +50,21 @@ namespace core
 		static type convert(std::string_view value);
 	};
 
+	//	文字コード変換情報をキャッシュしつつ使える文字列
 	class cache_string
 	{
+		//	キャッシュ情報基底
 		struct cache_data_base
 		{
 			virtual ~cache_data_base() = default;
 		};
 
+		//	キャッシュ情報
 		template<class T>
 		struct cache_data : cache_data_base
 		{
 			T value;
 		};
-
 		using cache_map = std::unordered_map<std::type_index, std::unique_ptr<cache_data_base>>;
 
 	public:
@@ -130,6 +132,7 @@ namespace core
 		}
 
 	public:
+		//	フォーマットを指定して文字列を取得
 		template<class Cache>
 		const typename Cache::type& get() const
 		{
@@ -147,7 +150,7 @@ namespace core
 			return result;
 		}
 
-	public:
+	public:	//	シリアライズ
 		template<class Archive>
 		friend std::string save_minimal(Archive const&, const cache_string& target)
 		{
@@ -161,13 +164,12 @@ namespace core
 		}
 
 	private:
-		void invalidate();
+		void cache_clear();
 		void update_hash();
-		void reset_moved();
 
 	private:
 		std::string value;
-		std::size_t cache_hash = 0;
+		std::size_t hash = 0;
 
 		mutable cache_map caches;
 	};
