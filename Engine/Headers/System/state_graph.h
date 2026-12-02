@@ -88,16 +88,16 @@ namespace state_graph
 
 	public:
 		//	グラフ構築
-		bool build(const desc& source_desc);
+		bool build(const data& source_data);
 
 		//	クリア
 		void clear();
 
 	protected:
 		//	各種生成関数
-		virtual std::unique_ptr<layer> create_layer(const desc::layer& source);
-		virtual std::shared_ptr<state_node> create_state_node(desc::id state_index, const desc::state& source);
-		virtual std::shared_ptr<machine_node> create_machine_node(desc::id machine_index, const desc::machine& source);
+		virtual std::unique_ptr<layer> create_layer(const data::layer& source);
+		virtual std::shared_ptr<state_node> create_state_node(data::id state_index, const data::state& source);
+		virtual std::shared_ptr<machine_node> create_machine_node(data::id machine_index, const data::machine& source);
 
 	private:
 		//	通知呼び出し

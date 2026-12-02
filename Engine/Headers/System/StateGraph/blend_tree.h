@@ -32,7 +32,7 @@ namespace state_graph
 		const std::vector<point>& get_points() const { return points; }
 
 	public:
-		blend_tree(desc::blend_types type, std::string_view variable_x, std::string_view variable_y);
+		blend_tree(data::blend_types type, std::string_view variable_x, std::string_view variable_y);
 
 		//	各影響度算出
 		void evaluate(const variable_container& variables, float weight, std::vector<blend_weight>& out) const;
@@ -45,7 +45,7 @@ namespace state_graph
 		void compute_weights_2d(float x, float y, std::vector<float>& weights) const;
 
 	private:
-		desc::blend_types type;			//	ブレンド軸数
+		data::blend_types type;			//	ブレンド軸数
 		core::hash_key variable_x = 0;	//	X軸の変数名
 		core::hash_key variable_y = 0;	//	Y軸の変数名
 		std::vector<point> points;		//	ブレンドポイント

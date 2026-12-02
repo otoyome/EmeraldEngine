@@ -15,28 +15,28 @@ namespace state_graph
 
 		//	数値の比較
 		template<class T>
-		bool compare_value(const T& value, const T& reference, desc::condition_modes mode)
+		bool compare_value(const T& value, const T& reference, data::condition_modes mode)
 		{
 			switch (mode)
 			{
-				case desc::condition_modes::equal:			return value == reference;
-				case desc::condition_modes::not_equal:		return value != reference;
-				case desc::condition_modes::less:			return value < reference;
-				case desc::condition_modes::less_equal:		return value <= reference;
-				case desc::condition_modes::greater:		return value > reference;
-				case desc::condition_modes::greater_equal:	return value >= reference;
+				case data::condition_modes::equal:			return value == reference;
+				case data::condition_modes::not_equal:		return value != reference;
+				case data::condition_modes::less:			return value < reference;
+				case data::condition_modes::less_equal:		return value <= reference;
+				case data::condition_modes::greater:		return value > reference;
+				case data::condition_modes::greater_equal:	return value >= reference;
 			}
 			return false;
 		}
 
 		//	bool / stringの比較
 		template<class T>
-		bool compare_equality(const T& value, const T& reference, desc::condition_modes mode)
+		bool compare_equality(const T& value, const T& reference, data::condition_modes mode)
 		{
 			switch (mode)
 			{
-				case desc::condition_modes::equal:			return value == reference;
-				case desc::condition_modes::not_equal:		return value != reference;
+				case data::condition_modes::equal:			return value == reference;
+				case data::condition_modes::not_equal:		return value != reference;
 				default:									break;
 			}
 			return false;
@@ -132,10 +132,10 @@ namespace state_graph
 		return it != lookup.end() ? it->second : nullptr;
 	}
 
-	bool layer::build(const desc& source_desc, id root_machine)
+	bool layer::build(const data& source_data, id root_machine)
 	{
 		clear();
-		if (root_machine >= source_desc.machines.size())
+		if (root_machine >= source_data.machines.size())
 		{
 			DEBUG_WARNING_CATEGORY(core::logger::categorys::system, "layer build failed: root machine invalid");
 			return false;
@@ -143,18 +143,18 @@ namespace state_graph
 
 		//	ルートノード登録
 		const core::hash_key root_path_hash = generate_path_hash(name);
-		register_node(root, nullptr, root_path_hash, source_desc.machines[root_machine].name);
+		register_node(root, nullptr, root_path_hash, source_data.machines[root_machine].name);
 
-		state_nodes.assign(source_desc.states.size(), nullptr);
-		machine_nodes.assign(source_desc.machines.size(), nullptr);
-		std::vector<id> state_scopes(source_desc.states.size(), invalid_id);
+		state_nodes.assign(source_data.states.size(), nullptr);
+		machine_nodes.assign(source_data.machines.size(), nullptr);
+		std::vector<id> state_scopes(source_data.states.size(), invalid_id);
 		machine_nodes[root_machine] = &root;
 
 		//	ブレンドツリー生成
-		for (const desc::blend_tree& source : source_desc.blend_trees)
+		for (const data::blend_tree& source : source_data.blend_trees)
 		{
 			std::unique_ptr<blend_tree> tree = std::make_unique<blend_tree>(source.type, source.variable_x, source.variable_y);
-			for (const desc::blend_point& point : source.points)
+			for (const data::blend_point& point : source.points)
 				tree->add_point({ point.name, point.position });
 			blend_trees.emplace_back(std::move(tree));
 		}
@@ -163,19 +163,19 @@ namespace state_graph
 		std::function<void(id, core::hash_key)> build_node = [&](id machine_index, core::hash_key machine_path_hash)
 		{
 			machine_node* machine = machine_nodes[machine_index];
-			const desc::machine& source = source_desc.machines[machine_index];
+			const data::machine& source = source_data.machines[machine_index];
 
 			//	ステートノード構築
 			for (id state_index : source.states)
 			{
-				if (state_index >= source_desc.states.size() || state_nodes[state_index])
+				if (state_index >= source_data.states.size() || state_nodes[state_index])
 				{
 					DEBUG_WARNING_CATEGORY(core::logger::categorys::system, "layer build: invalid state[%u]", state_index);
 					continue;
 				}
 
 				//	ステートノード生成
-				const desc::state& state = source_desc.states[state_index];
+				const data::state& state = source_data.states[state_index];
 				std::shared_ptr<state_node> node = owner.create_state_node(state_index, state);
 				if (!node)
 					continue;
@@ -204,14 +204,14 @@ namespace state_graph
 			//	マシンノード構築
 			for (id child_index : source.machines)
 			{
-				if (child_index >= source_desc.machines.size() || machine_nodes[child_index])
+				if (child_index >= source_data.machines.size() || machine_nodes[child_index])
 				{
 					DEBUG_WARNING_CATEGORY(core::logger::categorys::system, "layer build: invalid machine[%u]", child_index);
 					continue;
 				}
 
 				//	マシンノード生成
-				const desc::machine& child = source_desc.machines[child_index];
+				const data::machine& child = source_data.machines[child_index];
 				std::shared_ptr<machine_node> node = owner.create_machine_node(child_index, child);
 				if (!node)
 					continue;
@@ -238,23 +238,23 @@ namespace state_graph
 		build_node(root_machine, root_path_hash);
 
 		//	遷移生成
-		for (id state_index = 0; state_index < static_cast<id>(source_desc.states.size()); ++state_index)
+		for (id state_index = 0; state_index < static_cast<id>(source_data.states.size()); ++state_index)
 		{
 			state_node* node = state_nodes[state_index];
 			if (!node)
 				continue;
-			for (const auto& source : source_desc.states[state_index].transitions)
+			for (const auto& source : source_data.states[state_index].transitions)
 				node->add_transition(convert_transition(source, state_scopes[state_index]));
 		}
 
 		//	遷移構築
-		for (id machine_index = 0; machine_index < static_cast<id>(source_desc.machines.size()); ++machine_index)
+		for (id machine_index = 0; machine_index < static_cast<id>(source_data.machines.size()); ++machine_index)
 		{
 			machine_node* machine = machine_nodes[machine_index];
 			if (!machine)
 				continue;
 
-			const desc::machine& source = source_desc.machines[machine_index];
+			const data::machine& source = source_data.machines[machine_index];
 
 			//	デフォルト遷移登録
 			machine->set_default_target(convert_target(source.default_target, machine_index));
@@ -740,7 +740,7 @@ namespace state_graph
 		owner.call_notify(notify, { owner, *this, source, kind, elapsed_time, state });
 	}
 
-	condition layer::convert_condition(const desc::condition& source) const
+	condition layer::convert_condition(const data::condition& source) const
 	{
 		//	状態定数登録
 		condition out;
@@ -766,24 +766,24 @@ namespace state_graph
 		return out;
 	}
 
-	target layer::convert_target(const desc::transition_target& source, id scope_machine) const
+	target layer::convert_target(const data::transition_target& source, id scope_machine) const
 	{
 		target out;
 		switch (source.kind)
 		{
-			case desc::target_kinds::state:
+			case data::target_kinds::state:
 			{
 				if (source.index < state_nodes.size())
 					out.node = state_nodes[source.index];
 				break;
 			}
-			case desc::target_kinds::machine:
+			case data::target_kinds::machine:
 			{
 				if (source.index < machine_nodes.size())
 					out.node = machine_nodes[source.index];
 				break;
 			}
-			case desc::target_kinds::exit:
+			case data::target_kinds::exit:
 			{
 				if (scope_machine < machine_nodes.size() && machine_nodes[scope_machine])
 				{
@@ -800,7 +800,7 @@ namespace state_graph
 		return out;
 	}
 
-	transition layer::convert_transition(const desc::transition& source, id scope_machine) const
+	transition layer::convert_transition(const data::transition& source, id scope_machine) const
 	{
 		transition out;
 		out.target = convert_target(source.target, scope_machine);

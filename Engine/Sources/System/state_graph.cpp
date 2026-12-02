@@ -108,19 +108,19 @@ namespace state_graph
 		consumed_triggers.clear();
 	}
 
-	bool graph::build(const desc& source_desc)
+	bool graph::build(const data& source_data)
 	{
 		clear();
 
 		//	変数コンテナ構築
-		variables.setup(source_desc.variables);
+		variables.setup(source_data.variables);
 
 		//	レイヤー更新
 		bool result = true;
-		for (const desc::layer& source : source_desc.layers)
+		for (const data::layer& source : source_data.layers)
 		{
 			std::unique_ptr<layer> created = create_layer(source);
-			if (!created || !created->build(source_desc, source.root_machine))
+			if (!created || !created->build(source_data, source.root_machine))
 			{
 				DEBUG_WARNING_CATEGORY(core::logger::categorys::system, "graph build failed: layer[%s]", source.name.c_str());
 				result = false;
@@ -160,17 +160,17 @@ namespace state_graph
 		return notify_listener(notifies, key, entry->id);
 	}
 
-	std::unique_ptr<layer> graph::create_layer(const desc::layer& source)
+	std::unique_ptr<layer> graph::create_layer(const data::layer& source)
 	{
 		return std::make_unique<layer>(*this, source.name);
 	}
 
-	std::shared_ptr<state_node> graph::create_state_node(desc::id state_index, const desc::state& source)
+	std::shared_ptr<state_node> graph::create_state_node(data::id state_index, const data::state& source)
 	{
 		return std::make_shared<state_node>();
 	}
 
-	std::shared_ptr<machine_node> graph::create_machine_node(desc::id machine_index, const desc::machine& source)
+	std::shared_ptr<machine_node> graph::create_machine_node(data::id machine_index, const data::machine& source)
 	{
 		return std::make_shared<machine_node>();
 	}

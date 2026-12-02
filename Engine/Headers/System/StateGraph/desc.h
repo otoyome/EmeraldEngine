@@ -16,7 +16,7 @@
 namespace state_graph
 {
 	//	ステートグラフデータ
-	struct desc
+	struct data
 	{
 		using id = std::uint32_t;
 		static constexpr id invalid_id = static_cast<id>(-1);
@@ -232,12 +232,12 @@ namespace state_graph
 	};
 }	//	namespace state_graph
 
-CEREAL_CLASS_VERSION(state_graph::desc::transition_target, 1)
-CEREAL_CLASS_VERSION(state_graph::desc::condition, 1)
-CEREAL_CLASS_VERSION(state_graph::desc::transition, 1)
-CEREAL_CLASS_VERSION(state_graph::desc::state, 1)
-CEREAL_CLASS_VERSION(state_graph::desc::machine, 1)
-CEREAL_CLASS_VERSION(state_graph::desc::blend_point, 1)
-CEREAL_CLASS_VERSION(state_graph::desc::blend_tree, 1)
-CEREAL_CLASS_VERSION(state_graph::desc::layer, 1)
-CEREAL_CLASS_VERSION(state_graph::desc, 1)
+CEREAL_CLASS_VERSION(state_graph::data::transition_target, 1)
+CEREAL_CLASS_VERSION(state_graph::data::condition, 1)
+CEREAL_CLASS_VERSION(state_graph::data::transition, 1)
+CEREAL_CLASS_VERSION(state_graph::data::state, 1)
+CEREAL_CLASS_VERSION(state_graph::data::machine, 1)
+CEREAL_CLASS_VERSION(state_graph::data::blend_point, 1)
+CEREAL_CLASS_VERSION(state_graph::data::blend_tree, 1)
+CEREAL_CLASS_VERSION(state_graph::data::layer, 1)
+CEREAL_CLASS_VERSION(state_graph::data, 1)

@@ -31,7 +31,7 @@ namespace state_graph
 	{
 		core::hash_key variable = 0;								//	名前ハッシュ
 		variable_types type = variable_types::none;					//	変数の型
-		desc::condition_modes mode = desc::condition_modes::equal;	//	比較方法
+		data::condition_modes mode = data::condition_modes::equal;	//	比較方法
 		variable_value value;										//	値
 	};
 

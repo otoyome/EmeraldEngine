@@ -57,8 +57,8 @@ namespace state_graph
 #endif	//	defined(USE_IMGUI)
 
 	public:
-		using id = desc::id;
-		static constexpr id invalid_id = desc::invalid_id;
+		using id = data::id;
+		static constexpr id invalid_id = data::invalid_id;
 
 	public:
 		//	レイヤー名取得
@@ -116,7 +116,7 @@ namespace state_graph
 
 	private:
 		//	構築
-		bool build(const desc& source_desc, id root_machine);
+		bool build(const data& source_data, id root_machine);
 
 		//	更新
 		void update(float elapsed_time);
@@ -164,9 +164,9 @@ namespace state_graph
 
 	private:
 		//	ビルド処理
-		condition convert_condition(const desc::condition& source) const;
-		target convert_target(const desc::transition_target& source, id scope_machine) const;
-		transition convert_transition(const desc::transition& source, id scope_machine) const;
+		condition convert_condition(const data::condition& source) const;
+		target convert_target(const data::transition_target& source, id scope_machine) const;
+		transition convert_transition(const data::transition& source, id scope_machine) const;
 
 	private:
 		graph& owner;													//	オーナー

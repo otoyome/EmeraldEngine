@@ -5,7 +5,7 @@
 
 #include "Math/interpolation.h"
 
-state_graph::blend_tree::blend_tree(desc::blend_types type, std::string_view variable_x, std::string_view variable_y)
+state_graph::blend_tree::blend_tree(data::blend_types type, std::string_view variable_x, std::string_view variable_y)
 : type(type)
 , variable_x(variable_x.empty() ? 0 : core::generate_hash(variable_x))
 , variable_y(variable_y.empty() ? 0 : core::generate_hash(variable_y))
@@ -24,12 +24,12 @@ void state_graph::blend_tree::evaluate(const variable_container& variables, floa
 	std::vector<float> weights(points.size(), 0.0f);
 	switch (type)
 	{
-		case desc::blend_types::dimension1:
+		case data::blend_types::dimension1:
 		{
 			compute_weights_1d(x ? *x : 0.0f, weights);
 			break;
 		}
-		case desc::blend_types::dimension2:
+		case data::blend_types::dimension2:
 		{
 			compute_weights_2d(x ? *x : 0.0f, y ? *y : 0.0f, weights);
 			break;
