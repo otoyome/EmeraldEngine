@@ -2,6 +2,7 @@
 #include "Object/game_object_registry.h"
 #include "Object/game_object_serializer.h"
 
+#include "Model/model_animation_target.h"
 #include "Resource/resource_manager.h"
 
 #if defined(USE_IMGUI)
@@ -93,6 +94,14 @@ void model_object::fixed_update(float elapsed_time)
 {
 	if (!model_instance)
 		return;
+
+	//	@tool	アニメーターがあれば、ステートグラフで姿勢を決める
+	if (animator_instance)
+	{
+		update_animator(elapsed_time * animation_speed);
+		fixed_updated = true;
+		return;
+	}
 
 	//	アニメーション更新
 	auto& animations = model_instance->get_resource()->get_animations();
@@ -273,6 +282,22 @@ bool model_object::get_animation_loop() const
 void model_object::set_animation_loop(bool flag)
 {
 	animation_loop = flag;
+}
+
+bool model_object::set_animator_resource(animator_resource_ptr source)
+{
+	animator_instance.reset();
+	if (!source || !model_instance)
+		return false;
+
+	//	@tool	このモデルのクリップと初期姿勢で組み立てる
+	auto target = std::make_shared<model_animation_target>(model_instance->get_resource());
+	auto created = std::make_shared<animator::instance>(std::move(target));
+	if (!created->build(std::move(source)))
+		return false;
+
+	animator_instance = std::move(created);
+	return true;
 }
 
 bool model_object::set_ik_behavior_datas(std::string_view name, const ik_data& data)
@@ -510,6 +535,25 @@ void model_object::update_morph_animation(const animation::data& animation_data,
 	{
 		model_instance->set_morph(animation_data.morphs[index].morph_name, current_morph_animations[index]);
 	}
+}
+
+void model_object::update_animator(float elapsed_time)
+{
+	animator_instance->update(elapsed_time);
+	if (!animator_instance->evaluate(animator_pose))
+		return;
+
+	//	@tool	update_ik が current_node_animations を使うので、そこへ入れ替える
+	std::swap(current_node_animations, animator_pose.nodes);
+	model_instance->set_node_poses(current_node_animations);
+
+	//	@tool	モーフは model_instance と同じ並び (model_instance はリソースの並びで作っている)
+	std::vector<model_instance::morph>& morphes = model_instance->get_morphes();
+	const size_t morph_count = (std::min)(morphes.size(), animator_pose.morphs.size());
+	for (size_t index = 0; index < morph_count; ++index)
+		morphes[index].weight = animator_pose.morphs[index];
+
+	dirty = true;
 }
 
 void model_object::update_ik()
@@ -857,6 +901,10 @@ void model_object::load_model(std::string_view file_path)
 
 void model_object::change_model(std::string_view file_path)
 {
+	//	@tool	新しいモデルで作り直すため、構築元のリソースを控えておく
+	const animator_resource_ptr animator_source = get_animator_resource();
+	animator_instance.reset();
+
 	model_instance.reset();
 	ik_solver.reset();
 	ik_datas.clear();
@@ -868,6 +916,11 @@ void model_object::change_model(std::string_view file_path)
 	load_model(file_path);
 	if (model_instance)
 		model_instance->set_flag(model_instance::flags::active, is_active());
+
+	//	@tool	クリップはモデルごとに違うので、新しいモデルで組み立て直す
+	if (animator_source)
+		set_animator_resource(animator_source);
+
 	dirty = true;
 	applied_spatial_version = UINT32_MAX;
 }
@@ -919,4 +972,3 @@ void model_object::deserialize(cereal::JSONInputArchive& archive)
 		model_instance->set_flag(model_instance::flags::use_capsule_shadow, use_capsule_shadow);
 	}
 }
-

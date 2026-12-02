@@ -24,6 +24,7 @@ namespace resource
 		ik,			//	.eik
 		scene_set,	//	.esceneset
 		prefab,		//	.eprefab
+		animator,	//	.eamt
 	};
 
 	//	ファイルヘッダー

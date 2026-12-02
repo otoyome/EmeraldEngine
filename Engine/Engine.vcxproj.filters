@@ -705,6 +705,21 @@
     <ClInclude Include="Headers\Graphics\UI\ui_material_cache.h">
       <Filter>Headers\Graphics\UI</Filter>
     </ClInclude>
+    <ClInclude Include="Headers\Animation\animator_desc.h">
+      <Filter>Headers\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\Animation\animator_resource.h">
+      <Filter>Headers\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\Animation\animator_instance.h">
+      <Filter>Headers\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\Animation\animation_target.h">
+      <Filter>Headers\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\Model\model_animation_target.h">
+      <Filter>Headers\Model</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Sources\Animation\animation_resource.cpp">
@@ -1057,6 +1072,15 @@
     </ClCompile>
     <ClCompile Include="Sources\Graphics\UI\ui_material_cache.cpp">
       <Filter>Sources\Graphics\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Animation\animator_resource.cpp">
+      <Filter>Sources\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Animation\animator_instance.cpp">
+      <Filter>Sources\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Model\model_animation_target.cpp">
+      <Filter>Sources\Model</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

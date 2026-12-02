@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 
 #include "Animation/animation_resource.h"
@@ -234,37 +235,28 @@ float animation::data::calculate_time(float time) const
 
 bool animation::data::inner_compute_animation(animation::node& out, size_t node_index, float time) const
 {
-	auto& animation_nodes = nodes[node_index];
-
-	if (animation_nodes.nodes.empty())
+	const std::vector<animation::node>& keys = nodes[node_index].nodes;
+	if (keys.empty())
 		return false;
 
-	auto animation_node_ptr = animation_nodes.nodes.data();
-	size_t index = 0, node_max = animation_nodes.nodes.size();
-	for (; index < node_max - 1; ++index)
-	{
-		auto& animation_1 = *(animation_node_ptr + index + 0);
-		auto& animation_2 = *(animation_node_ptr + index + 1);
-		if (time < animation_1.time || animation_2.time <= time)
-			continue;
+	//	timeより後ろにある最初のキー検索
+	const auto next = std::upper_bound(keys.begin(), keys.end(), time, [](float value, const animation::node& key) { return value < key.time; });
+	if (next == keys.begin())
+		return true;
 
-		float value = (time - animation_1.time) / (animation_2.time - animation_1.time);
-		out.scale = math::lerp(math::vector3f(animation_1.scale), math::vector3f(animation_2.scale), value).to_float3();
-		out.rotation = math::slerp(math::quaternionf(animation_1.rotation), math::quaternionf(animation_2.rotation), value).to_float4();
-		out.translation = math::lerp(math::vector3f(animation_1.translation), math::vector3f(animation_2.translation), value).to_float3();
-		index = node_max;
-		break;
-	}
-	if (index != node_max)
+	const animation::node& previous = *(next - 1);
+	if (next == keys.end())
 	{
-		auto& an = animation_nodes.nodes[index];
-		if (an.time <= time)
-		{
-			out.scale = an.scale;
-			out.rotation = an.rotation;
-			out.translation = an.translation;
-		}
+		out.scale = previous.scale;
+		out.rotation = previous.rotation;
+		out.translation = previous.translation;
+		return true;
 	}
+
+	const float value = (time - previous.time) / (next->time - previous.time);
+	out.scale = math::lerp(math::vector3f(previous.scale), math::vector3f(next->scale), value).to_float3();
+	out.rotation = math::slerp(math::quaternionf(previous.rotation), math::quaternionf(next->rotation), value).to_float4();
+	out.translation = math::lerp(math::vector3f(previous.translation), math::vector3f(next->translation), value).to_float3();
 	return true;
 }
 
@@ -327,33 +319,24 @@ bool animation::data::compute_animation(animation::camera_spherical& out, float 
 
 bool animation::data::inner_compute_animation(animation::morph& out, size_t morph_index, float time) const
 {
-	auto& animation_morphs = morphs[morph_index];
-
-	if (animation_morphs.morphs.empty())
+	const std::vector<animation::morph>& keys = morphs[morph_index].morphs;
+	if (keys.empty())
 		return false;
 
-	auto animation_morph_ptr = animation_morphs.morphs.data();
-	size_t index = 0, morph_max = animation_morphs.morphs.size();
-	for (; index < morph_max - 1; ++index)
-	{
-		auto& animation_1 = *(animation_morph_ptr + index + 0);
-		auto& animation_2 = *(animation_morph_ptr + index + 1);
-		if (time < animation_1.time || animation_2.time <= time)
-			continue;
+	//	timeより後ろにある最初のキー検索
+	const auto next = std::upper_bound(keys.begin(), keys.end(), time, [](float value, const animation::morph& key) { return value < key.time; });
+	if (next == keys.begin())
+		return true;
 
-		float value = (time - animation_1.time) / (animation_2.time - animation_1.time);
-		out.weight = math::lerp(animation_1.weight, animation_2.weight, value);
-		index = morph_max;
-		break;
-	}
-	if (index != morph_max)
+	const animation::morph& previous = *(next - 1);
+	if (next == keys.end())
 	{
-		auto& am = animation_morphs.morphs[index];
-		if (am.time <= time)
-		{
-			out.weight = am.weight;
-		}
+		out.weight = previous.weight;
+		return true;
 	}
+
+	const float value = (time - previous.time) / (next->time - previous.time);
+	out.weight = math::lerp(previous.weight, next->weight, value);
 	return true;
 }
 

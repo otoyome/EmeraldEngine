@@ -120,6 +120,8 @@ namespace resource
 			return asset_types::scene_set;
 		if (lower == ".eprefab")
 			return asset_types::prefab;
+		if (lower == ".eamt")
+			return asset_types::animator;
 		return asset_types::unknown;
 	}
 
