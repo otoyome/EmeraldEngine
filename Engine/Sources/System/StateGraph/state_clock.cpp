@@ -25,11 +25,6 @@ namespace state_graph
 		return has_crossed(target < 1.0 ? (std::floor(normalized - target) + target) : target);
 	}
 
-	bool state_clock::has_passed(seconds time) const
-	{
-		return has_crossed(static_cast<double>(time.value) / get_cycle_seconds());
-	}
-
 	double state_clock::get_cycle_seconds() const
 	{
 		return length_seconds.value > FLT_EPSILON ? static_cast<double>(length_seconds.value) : 1.0;

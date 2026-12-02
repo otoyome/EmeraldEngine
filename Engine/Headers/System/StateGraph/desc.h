@@ -10,6 +10,8 @@
 #include "System/StateGraph/time_units.h"
 #include "System/StateGraph/variable_container.h"
 #include "cereal/cereal.hpp"
+#include "cereal/types/optional.hpp"
+#include "cereal/types/variant.hpp"
 
 namespace state_graph
 {
@@ -19,56 +21,16 @@ namespace state_graph
 		using id = std::uint32_t;
 		static constexpr id invalid_id = static_cast<id>(-1);
 
-		//	@tool	遷移先 ---------------------------------------------------------
-
-		//	@tool	ステートへ
-		struct state_target
-		{
-			id state = invalid_id;
-
-			template<class Archive>
-			void serialize(Archive& archive, int version)
-			{
-				archive(CEREAL_NVP(state));
-			}
-		};
-
-		//	@tool	サブステートマシンへ (そのマシンの Entry から入る)
-		struct machine_target
-		{
-			id machine = invalid_id;
-
-			template<class Archive>
-			void serialize(Archive& archive, int version)
-			{
-				archive(CEREAL_NVP(machine));
-			}
-		};
-
-		//	@tool	所属しているステートマシンの Exit へ
-		struct exit_target
-		{
-			template<class Archive>
-			void serialize(Archive& archive, int version)
-			{
-			}
-		};
-
-		//	@tool	並び順の変更は禁止 (保存データの互換のため)
-		using transition_target = std::variant<std::monostate, state_target, machine_target, exit_target>;
-
-		//	@tool	transition_target の index と一致
+		//	遷移先
 		enum class target_kinds : std::uint8_t
 		{
-			none,
-			state,
-			machine,
-			exit,
+			none,		//	遷移先なし
+			state,		//	ステートへ
+			machine,	//	マシンステートへ (そのマシンの Entry から入る)
+			exit,		//	所属マシンステートの Exit へ
 		};
 
-		//	@tool	条件 -----------------------------------------------------------
-
-		//	@tool	比較方法 (bool / string は equal / not_equal、trigger は値を見ない)
+		//	比較方法
 		enum class condition_modes : std::uint8_t
 		{
 			equal,
@@ -79,6 +41,32 @@ namespace state_graph
 			greater_equal,
 		};
 
+		//	ブレンドの種類
+		enum class blend_types : std::uint8_t
+		{
+			dimension1,	//	1軸
+			dimension2,	//	2軸
+		};
+
+		//	遷移先情報
+		struct transition_target
+		{
+			target_kinds kind = target_kinds::none;
+			id index = invalid_id;
+
+			static constexpr transition_target to_state(id state) { return { target_kinds::state, state }; }
+			static constexpr transition_target to_machine(id machine) { return { target_kinds::machine, machine }; }
+			static constexpr transition_target to_exit() { return { target_kinds::exit, invalid_id }; }
+
+			template<class Archive>
+			void serialize(Archive& archive, int version)
+			{
+				archive(CEREAL_NVP(kind),
+						CEREAL_NVP(index));
+			}
+		};
+
+		//	状態定数
 		struct condition
 		{
 			std::string variable;
@@ -94,17 +82,15 @@ namespace state_graph
 			}
 		};
 
-		//	@tool	遷移 -----------------------------------------------------------
-
-		//	@tool	ステートからの遷移
+		//	遷移情報
 		struct transition
 		{
-			transition_target target;
-			std::optional<exit_timing> exit_time;	//	@tool	終了待ち (なければ待たない。正規化時間で 1 未満ならループするステートで 1 周ごとに判定する)
-			normalized_time duration;	//	@tool	遷移にかける時間 (遷移元ステートの長さに対する割合。0 なら即座に切り替える)
-			normalized_time offset;					//	@tool	遷移先の開始位置
-			bool can_transition_to_self = false;	//	@tool	AnyState からの遷移で使う
-			std::vector<condition> conditions;
+			transition_target target;					//	遷移先情報
+			std::optional<normalized_time> exit_time;	//	遷移元が終了したか
+			seconds duration;							//	フェード時間
+			normalized_time offset;						//	遷移先ステートの開始時間指定
+			bool can_transition_to_self = false;		//	Any遷移で同一ステートに飛ばすか判定
+			std::vector<condition> conditions;			//	遷移条件
 
 			template<class Archive>
 			void serialize(Archive& archive, int version)
@@ -118,21 +104,20 @@ namespace state_graph
 			}
 		};
 
-		//	@tool	ステートとステートマシン -------------------------------------
-
+		//	ステート
 		struct state
 		{
-			std::string name;
-			std::string tag;
-			float speed = 1.0f;
-			std::string speed_variable;
-			std::vector<transition> transitions;
-			std::string enter_notify;		//	@tool	enter で発行する通知 (空なら発行しない)
-			std::string update_notify;		//	@tool	update で発行する通知
-			std::string exit_notify;		//	@tool	exit で発行する通知
-			id blend_tree = invalid_id;		//	@tool	ブレンドツリー (invalid_id ならブレンドしない)
-			std::int32_t editor_x = 0;
-			std::int32_t editor_y = 0;
+			std::string name;						//	ステート名
+			std::string tag;						//	タグ
+			float speed = 1.0f;						//	再生速度
+			std::string speed_variable;				//	速度変数名
+			std::vector<transition> transitions;	//	遷移リスト
+			std::string enter_notify;				//	Enterで発行する通知
+			std::string update_notify;				//	Updateで発行する通知
+			std::string exit_notify;				//	Exitで発行する通知
+			id blend_tree = invalid_id;				//	ブレンドツリーID
+			std::int32_t editor_x = 0;				//	エディター用：X座標
+			std::int32_t editor_y = 0;				//	エディター用：Y座標
 
 			template<class Archive>
 			void serialize(Archive& archive, int version)
@@ -151,19 +136,20 @@ namespace state_graph
 			}
 		};
 
+		//	マシンステート
 		struct machine
 		{
-			std::string name;
-			std::vector<id> states;					//	@tool	直下のステート
-			std::vector<id> machines;				//	@tool	直下のサブステートマシン
-			transition_target default_target;		//	@tool	Entry から入ったときの既定の行き先 (entry_transitions がどれも成立しなかった場合)
-			std::vector<transition> entry_transitions;	//	@tool	Entry からの遷移 (先頭から判定。使うのは行き先と条件のみ)
-			std::vector<transition> exit_transitions;	//	@tool	直下のサブステートマシンが Exit に達した後の遷移 (行き先はこのマシンの範囲。どれも成立しなければこのマシンの Entry。使うのは行き先と条件のみ)
-			std::vector<transition> any_state_transitions;
-			std::string enter_notify;		//	@tool	enter で発行する通知 (空なら発行しない)
-			std::string exit_notify;		//	@tool	exit で発行する通知
-			std::int32_t editor_x = 0;
-			std::int32_t editor_y = 0;
+			std::string name;								//	ステート名
+			std::vector<id> states;							//	ステートIDリスト
+			std::vector<id> machines;						//	マシンステートIDリスト
+			transition_target default_target;				//	Entryからのデフォルト遷移
+			std::vector<transition> entry_transitions;		//	Entryからの遷移
+			std::vector<transition> exit_transitions;		//	管理マシンステートからの遷移
+			std::vector<transition> any_state_transitions;	//	Anyステートからの遷移
+			std::string enter_notify;						//	Enterで発行する通知
+			std::string exit_notify;						//	Exitで発行する通知
+			std::int32_t editor_x = 0;						//	エディター用：X座標
+			std::int32_t editor_y = 0;						//	エディター用：Y座標
 
 			template<class Archive>
 			void serialize(Archive& archive, int version)
@@ -182,11 +168,11 @@ namespace state_graph
 			}
 		};
 
-		//	@tool	レイヤー (同時に動くステートマシン。変数は全レイヤーで共有する)
+		//	レイヤー
 		struct layer
 		{
-			std::string name;					//	@tool	フルパスの先頭
-			id root_machine = invalid_id;		//	@tool	最上位のマシン
+			std::string name;				//	レイヤー名
+			id root_machine = invalid_id;	//	ルートマシンID
 
 			template<class Archive>
 			void serialize(Archive& archive, int version)
@@ -196,20 +182,11 @@ namespace state_graph
 			}
 		};
 
-		//	@tool	ブレンドツリー -------------------------------------------------
-
-		//	ブレンドの種類
-		enum class blend_types : std::uint8_t
-		{
-			dimension1,	//	1軸
-			dimension2,	//	2軸
-		};
-
-		//	@tool	ブレンドポイント (変数の値が position のとき、この点の重みが 1 になる)
+		//	ブレンドポイント
 		struct blend_point
 		{
-			std::string name;							//	@tool	名前 (利用側がモーションなどを引く)
-			math::float2 position = { 0.0f, 0.0f };		//	@tool	座標 (1 次元は x のみ使う)
+			std::string name;						//	名前
+			math::float2 position = { 0.0f, 0.0f };	//	ブレンド座標(1次元はxのみ)
 
 			template<class Archive>
 			void serialize(Archive& archive, int version)
@@ -219,12 +196,13 @@ namespace state_graph
 			}
 		};
 
+		//	ブレンドツリー情報
 		struct blend_tree
 		{
-			blend_types type = blend_types::dimension1;
-			std::string variable_x;		//	@tool	混ぜる割合を決める float 変数 (1 次元はこれのみ)
-			std::string variable_y;		//	@tool	2 次元の 2 つ目の変数
-			std::vector<blend_point> points;
+			blend_types type = blend_types::dimension1;	//	ブレンドタイプ
+			std::string variable_x;						//	混ぜる割合を決める float 変数 (1 次元はこれのみ)
+			std::string variable_y;						//	2次元のつ目の変数
+			std::vector<blend_point> points;			//	ブレンドポイントリスト
 
 			template<class Archive>
 			void serialize(Archive& archive, int version)
@@ -236,11 +214,11 @@ namespace state_graph
 			}
 		};
 
-		std::vector<variable_definition> variables;
-		std::vector<state> states;
-		std::vector<machine> machines;
-		std::vector<blend_tree> blend_trees;
-		std::vector<layer> layers;
+		std::vector<variable_definition> variables;	//	変数リスト
+		std::vector<state> states;					//	ステートリスト
+		std::vector<machine> machines;				//	マシンステートリスト
+		std::vector<blend_tree> blend_trees;		//	ブレンドツリーリスト
+		std::vector<layer> layers;					//	レイヤーリスト
 
 		template<class Archive>
 		void serialize(Archive& archive, int version)
@@ -254,9 +232,7 @@ namespace state_graph
 	};
 }	//	namespace state_graph
 
-CEREAL_CLASS_VERSION(state_graph::desc::state_target, 1)
-CEREAL_CLASS_VERSION(state_graph::desc::machine_target, 1)
-CEREAL_CLASS_VERSION(state_graph::desc::exit_target, 1)
+CEREAL_CLASS_VERSION(state_graph::desc::transition_target, 1)
 CEREAL_CLASS_VERSION(state_graph::desc::condition, 1)
 CEREAL_CLASS_VERSION(state_graph::desc::transition, 1)
 CEREAL_CLASS_VERSION(state_graph::desc::state, 1)

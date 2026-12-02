@@ -39,8 +39,8 @@ namespace state_graph
 	struct transition
 	{
 		state_graph::target target;				//	遷移先
-		std::optional<exit_timing> exit_time;	//	終了待ち
-		normalized_time duration;				//	フェード時間
+		std::optional<normalized_time> exit_time;	//	終了待ち
+		seconds duration;				//	フェード時間
 		normalized_time offset;					//	遷移先の開始位置
 		bool can_transition_to_self = false;	//	AnyState遷移で、今と同じステートへの遷移を許可するか？
 		std::vector<condition> conditions;		//	遷移条件

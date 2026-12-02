@@ -135,6 +135,8 @@ namespace state_graph
 
 		//	ステートを進める
 		void advance_state(active_state& target, float elapsed_time);
+
+		//	ブレンドウェイト更新
 		void update_blend(active_state& target) const;
 
 		//	遷移可能か判定
@@ -160,6 +162,7 @@ namespace state_graph
 		//	各タイミング事の通知処理
 		void call_notify(core::hash_key notify, state_graph::node& source, notify_kinds kind, float elapsed_time, const active_state* state);
 
+	private:
 		//	ビルド処理
 		condition convert_condition(const desc::condition& source) const;
 		target convert_target(const desc::transition_target& source, id scope_machine) const;

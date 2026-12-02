@@ -20,7 +20,6 @@ namespace state_graph
 
 		//	advanceŒã‚É time ‚ğ’Ê‰ß‚µ‚½‚©?
 		bool has_passed(normalized_time time) const;
-		bool has_passed(seconds time) const;
 
 	private:
 		//	³‹K‰»‚Ég‚¤’·‚³

@@ -1,10 +1,6 @@
 #pragma once
 
-#include <variant>
-
 #include "cereal/cereal.hpp"
-#include "cereal/types/optional.hpp"
-#include "cereal/types/variant.hpp"
 
 namespace state_graph
 {
@@ -31,9 +27,6 @@ namespace state_graph
 			archive(CEREAL_NVP(value));
 		}
 	};
-
-	//	èIóπéûä‘
-	using exit_timing = std::variant<normalized_time, seconds>;
 
 }	//	namespace state_graph
 

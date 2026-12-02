@@ -498,19 +498,8 @@ namespace state_graph
 		//	遷移で使ったトリガーを保持して後で下ろす
 		owner.consumed_triggers.insert(owner.consumed_triggers.end(), used_triggers.begin(), used_triggers.end());
 
-		//	フェード時間(秒)算出
-		float length = 1.0f;
-		if (!active_states.empty())
-		{
-			//	ノードの秒数取得
-			const active_state& from = active_states.back();
-			length = from.node->compute_length_seconds(from).value;
-			if (length <= FLT_EPSILON)
-				length = 1.0f;
-		}
-
 		//	遷移開始
-		start_transition(destination, { candidate.duration.value * length }, candidate.offset, passages);
+		start_transition(destination, candidate.duration, candidate.offset, passages);
 		return true;
 	}
 
@@ -522,8 +511,8 @@ namespace state_graph
 		if (!source)
 			return false;
 
-		//	終了時間待ちを正規化時間かどうかで判定を分ける
-		return std::visit([source](const auto& time) { return source->clock.has_passed(time); }, *candidate.exit_time);
+		//	遷移元ステートが終了時間を通過したか?
+		return source->clock.has_passed(*candidate.exit_time);
 	}
 
 	bool layer::check_conditions(const std::vector<condition>& conditions, std::vector<core::hash_key>& used_triggers) const
@@ -626,8 +615,6 @@ namespace state_graph
 					passages.push_back({ machine, false });
 				state_graph::target fallback;
 				fallback.node = parent ? static_cast<state_graph::node*>(parent) : machine;
-
-				//	遷移条件判定をここで行う
 				target = parent ? select(parent->get_exit_transitions(), fallback) : fallback;
 			}
 			else if (target.node->is_machine())	//	マシンノードへ入る
@@ -782,20 +769,18 @@ namespace state_graph
 	target layer::convert_target(const desc::transition_target& source, id scope_machine) const
 	{
 		target out;
-		switch (static_cast<desc::target_kinds>(source.index()))
+		switch (source.kind)
 		{
 			case desc::target_kinds::state:
 			{
-				const id index = std::get<desc::state_target>(source).state;
-				if (index < state_nodes.size())
-					out.node = state_nodes[index];
+				if (source.index < state_nodes.size())
+					out.node = state_nodes[source.index];
 				break;
 			}
 			case desc::target_kinds::machine:
 			{
-				const id index = std::get<desc::machine_target>(source).machine;
-				if (index < machine_nodes.size())
-					out.node = machine_nodes[index];
+				if (source.index < machine_nodes.size())
+					out.node = machine_nodes[source.index];
 				break;
 			}
 			case desc::target_kinds::exit:
