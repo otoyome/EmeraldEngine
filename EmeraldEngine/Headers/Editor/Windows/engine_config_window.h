@@ -15,6 +15,9 @@ private:
 	//	解像度と表示の方法の選択欄
 	void render_display();
 
+	//	ゲーム設定の編集欄
+	void render_game_config();
+
 	//	当たり判定のチャンネルとプロファイルの編集欄
 	void render_collision();
 	//	チャンネルの一覧
@@ -27,6 +30,7 @@ private:
 
 private:
 	int display_resolution_index = -1;	//	選んでいる解像度
+	bool game_config_modified = false;	//	ゲーム設定変更フラグ
 	int display_window_mode = -1;		//	選んでいる表示の方法
 };
 #endif	//	defined(USE_IMGUI)

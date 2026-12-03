@@ -359,6 +359,15 @@
     <ClCompile Include="Sources\Editor\Windows\gamepad_window.cpp">
       <Filter>Sources\Editor</Filter>
     </ClCompile>
+    <ClCompile Include="Sources\Editor\Windows\animator_editor_window.cpp">
+      <Filter>Sources\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Editor\Windows\animator_editor_window_canvas.cpp">
+      <Filter>Sources\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Editor\Animator\animator_graph_edit.cpp">
+      <Filter>Sources\Editor</Filter>
+    </ClCompile>
     <ClCompile Include="Sources\Editor\Windows\sound_bank_editor_window.cpp">
       <Filter>Sources\Editor</Filter>
     </ClCompile>
@@ -755,6 +764,12 @@
       <Filter>Headers\Editor</Filter>
     </ClInclude>
     <ClInclude Include="Headers\Editor\Windows\gamepad_window.h">
+      <Filter>Headers\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\Editor\Windows\animator_editor_window.h">
+      <Filter>Headers\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\Editor\Animator\animator_graph_edit.h">
       <Filter>Headers\Editor</Filter>
     </ClInclude>
     <ClInclude Include="Headers\Editor\Windows\sound_bank_editor_window.h">

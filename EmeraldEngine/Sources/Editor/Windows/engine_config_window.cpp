@@ -7,9 +7,90 @@
 #include "Framework/display_settings.h"
 #include "Object/Collision/collision_filter.h"
 #include "Graphics/Core/render_data.h"
+#include "System/console_manager.h"
+#include "System/game_config_data.h"
+#include "System/asset_browser.h"
+#include "Resource/asset_file_header.h"
+#include "Scenes/scene_paths.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <optional>
+#include <string_view>
+
+namespace
+{
+	//	起動シーンの変数名
+	constexpr std::string_view startup_scene_name = "game.startup_scene";
+	constexpr std::string_view startup_scene_set_name = "game.startup_scene_set";
+
+	//	変数の値を型に合わせたウィジェットで編集する
+	bool edit_game_config_variable(console_variable_base& variable)
+	{
+		bool changed = false;
+		ImGui::SetNextItemWidth(-FLT_MIN);
+		if (auto value = dynamic_cast<console_variable<bool>*>(&variable))
+			changed = ImGui::Checkbox("##value", &value->ref());
+		else if (auto value = dynamic_cast<console_variable<int>*>(&variable))
+			changed = ImGui::DragInt("##value", &value->ref());
+		else if (auto value = dynamic_cast<console_variable<float>*>(&variable))
+			changed = ImGui::DragFloat("##value", &value->ref(), 0.01f, 0.0f, 0.0f, "%.4f");
+		else if (auto value = dynamic_cast<console_variable<std::string>*>(&variable))
+			changed = ImGui::InputTextUtf8("##value", value->ref(), ImGuiInputTextFlags_EnterReturnsTrue);
+		else
+			ImGui::TextUnformatted(variable.to_string().c_str());
+		return changed;
+	}
+
+	//	シーンのパスを持つ変数の編集欄
+	bool edit_scene_path_variable(std::string_view name, resource::asset_types asset_type)
+	{
+		auto variable = dynamic_cast<console_variable<std::string>*>(console_manager::instance().find_variable(name));
+		if (!variable)
+			return false;
+
+		bool changed = false;
+		ImGui::PushID(name.data(), name.data() + name.size());
+
+		ImGui::TextUnformatted(name.data(), name.data() + name.size());
+		if (!variable->get().empty())
+		{
+			ImGui::SameLine();
+			if (ImGui::SmallButton("clear"))
+			{
+				variable->reset();
+				changed = true;
+			}
+		}
+
+		ImGui::SetNextItemWidth(-FLT_MIN);
+		changed |= ImGui::InputTextUtf8("##path", variable->ref(), ImGuiInputTextFlags_EnterReturnsTrue);
+		if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+			ImGui::SetTooltip("drop a %s file from the Asset Browser", magic_enum::enum_name(asset_type).data());
+		if (ImGui::BeginDragDropTarget())
+		{
+			if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(asset_browser::drag_payload_type))
+			{
+				const std::string file_path(static_cast<const char*>(payload->Data));
+				const std::string extension = std::filesystem::path(file_path).extension().string();
+				if (resource::get_asset_type_from_extension(extension) == asset_type)
+				{
+					variable->set(file_path);
+					changed = true;
+				}
+			}
+			ImGui::EndDragDropTarget();
+		}
+
+		//	無いファイルは起動時に読めないので知らせる
+		std::error_code error;
+		if (!variable->get().empty() && !std::filesystem::exists(std::filesystem::path(variable->get()), error))
+			ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.3f, 1.0f), "file not found");
+
+		ImGui::PopID();
+		return changed;
+	}
+}	//	namespace
 
 void engine_config_window::render_window(std::shared_ptr<editor_items::context>& /*context*/, bool& open)
 {
@@ -27,6 +108,9 @@ void engine_config_window::render_window(std::shared_ptr<editor_items::context>&
 
 		//	解像度と表示の方法
 		render_display();
+
+		//	ゲーム設定
+		render_game_config();
 
 		//	垂直同期
 		ImGui::Checkbox("vertical_sync", &engine_config_data::instance()->windows.vertical_sync);
@@ -112,6 +196,93 @@ void engine_config_window::render_display()
 		ImGui::TextDisabled("output : HDR (peak %.0f nits / sdr white %.0f nits)", data.get_display_color_space_data().peak_nits, data.get_display_color_space_data().sdr_white_nits);
 	else
 		ImGui::TextDisabled("output : SDR");
+
+	ImGui::TreePop();
+}
+
+void engine_config_window::render_game_config()
+{
+	if (!ImGui::TreeNode("game_config"))
+		return;
+
+	console_manager& manager = console_manager::instance();
+
+	//	起動シーン
+	if (ImGui::TreeNodeEx("startup", ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		game_config_modified |= edit_scene_path_variable(startup_scene_set_name, resource::asset_types::scene_set);
+		game_config_modified |= edit_scene_path_variable(startup_scene_name, resource::asset_types::scene);
+		ImGui::TextDisabled("scene_set has priority / empty : %s", scene_paths::default_scene.data());
+		ImGui::TreePop();
+	}
+
+	//	その他の user_setting の変数
+	if (ImGui::TreeNode("variables"))
+	{
+		if (ImGui::BeginTable("game_config_variables", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_Resizable))
+		{
+			ImGui::TableSetupColumn("name", ImGuiTableColumnFlags_WidthFixed, 200.0f);
+			ImGui::TableSetupColumn("value", ImGuiTableColumnFlags_WidthFixed, 220.0f);
+			ImGui::TableSetupColumn("help", ImGuiTableColumnFlags_WidthStretch);
+			ImGui::TableHeadersRow();
+
+			for (const console_object* listed : manager.collect(""))
+			{
+				if (!listed->is_variable() || !listed->is_flag(console_flags::user_setting))
+					continue;
+				const std::string& name = listed->get_name();
+				if (name == startup_scene_name || name == startup_scene_set_name)
+					continue;
+				console_variable_base* variable = manager.find_variable(name);
+				if (!variable)
+					continue;
+
+				const bool changed = variable->to_string() != variable->default_to_string();
+
+				ImGui::TableNextRow();
+				ImGui::PushID(name.c_str());
+
+				ImGui::TableSetColumnIndex(0);
+				if (changed)
+					ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.3f, 1.0f), "%s", name.c_str());
+				else
+					ImGui::TextUnformatted(name.c_str());
+
+				ImGui::TableSetColumnIndex(1);
+				if (changed)
+				{
+					if (ImGui::SmallButton("reset"))
+					{
+						variable->reset();
+						game_config_modified = true;
+					}
+					ImGui::SameLine();
+				}
+				game_config_modified |= edit_game_config_variable(*variable);
+
+				ImGui::TableSetColumnIndex(2);
+				ImGui::TextUnformatted(core::convert_utf8(variable->get_help()).c_str());
+
+				ImGui::PopID();
+			}
+			ImGui::EndTable();
+		}
+		ImGui::TreePop();
+	}
+
+	//	終了時にも保存されるが、すぐ書き出したい時用
+	ImGui::BeginDisabled(!game_config_data::is_valid());
+	if (ImGui::Button("save game_config.ini"))
+	{
+		game_config_data::instance()->save();
+		game_config_modified = false;
+	}
+	ImGui::EndDisabled();
+	if (game_config_modified)
+	{
+		ImGui::SameLine();
+		ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.3f, 1.0f), "modified");
+	}
 
 	ImGui::TreePop();
 }

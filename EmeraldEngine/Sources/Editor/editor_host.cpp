@@ -28,6 +28,7 @@ extern ImWchar glyphRangesJapanese[];
 #include "Editor/Windows/console_windows.h"
 #include "Editor/Windows/gamepad_window.h"
 #include "Editor/Windows/sound_bank_editor_window.h"
+#include "Editor/Windows/animator_editor_window.h"
 #include "Editor/Windows/scene_set_editor_window.h"
 #include "Editor/Windows/texture_editor_window.h"
 #include "Object/world.h"
@@ -273,6 +274,9 @@ void editor_host::imgui_initialize()
 
 	//	サウンドバンクはファイルごとの窓で編集する
 	sound_bank_editor_window::register_asset_handlers(items_context);
+
+	//	アニメーターはファイルごとの窓で編集する
+	animator_editor_window::register_asset_handlers(items_context);
 
 	//	アセットブラウザの新規作成
 	register_material_create_handler("Material (Surface)", material_resource::domains::surface);

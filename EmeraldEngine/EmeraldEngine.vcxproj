@@ -508,6 +508,9 @@
     <ClCompile Include="Sources\Editor\Windows\console_windows.cpp" />
     <ClCompile Include="Sources\Editor\Windows\gamepad_window.cpp" />
     <ClCompile Include="Sources\Editor\Windows\sound_bank_editor_window.cpp" />
+    <ClCompile Include="Sources\Editor\Windows\animator_editor_window.cpp" />
+    <ClCompile Include="Sources\Editor\Windows\animator_editor_window_canvas.cpp" />
+    <ClCompile Include="Sources\Editor\Animator\animator_graph_edit.cpp" />
     <ClCompile Include="Sources\Editor\Windows\scene_set_editor_window.cpp" />
     <ClCompile Include="Sources\Framework\app_window.cpp" />
     <ClCompile Include="Sources\Framework\display_settings.cpp" />
@@ -665,6 +668,8 @@
     <ClInclude Include="Headers\Editor\Windows\console_windows.h" />
     <ClInclude Include="Headers\Editor\Windows\gamepad_window.h" />
     <ClInclude Include="Headers\Editor\Windows\sound_bank_editor_window.h" />
+    <ClInclude Include="Headers\Editor\Windows\animator_editor_window.h" />
+    <ClInclude Include="Headers\Editor\Animator\animator_graph_edit.h" />
     <ClInclude Include="Headers\Editor\Windows\scene_set_editor_window.h" />
     <ClInclude Include="Headers\framework.h" />
     <ClInclude Include="Headers\Object\Graphics\effect_object.h" />

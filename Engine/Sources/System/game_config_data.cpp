@@ -51,6 +51,11 @@ game_config_data::game_config_data()
 
 game_config_data::~game_config_data()
 {
+	save();
+}
+
+void game_config_data::save() const
+{
 	auto& manager = console_manager::instance();
 
 	std::map<std::string, std::string> variables;

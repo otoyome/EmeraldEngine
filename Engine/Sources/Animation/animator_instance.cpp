@@ -103,7 +103,7 @@ bool animator::instance::evaluate(animation::pose& out) const
 
 	const std::vector<animation::node>& rest_pose = target->get_rest_pose();
 
-	//	‡Œv—p‚Ìp¨‚ğ 0 ‚Å‰Šú‰»
+	//	‰Šú‰»
 	animation::node zero;
 	zero.scale = { 0.0f, 0.0f, 0.0f };
 	zero.rotation = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -210,7 +210,7 @@ void animator::instance::accumulate(size_t clip_index, float weight, double norm
 		sum.translation.y += sample.translation.y * weight;
 		sum.translation.z += sample.translation.z * weight;
 
-		//	q ‚Æ -q ‚Í“¯‚¶‰ñ“]‚È‚Ì‚ÅA‰Šúp¨‚Æ“¯‚¶Œü‚«‚É‚»‚ë‚¦‚Ä‚©‚ç‘«‚·
+		//	q ‚Æ -q ‚Í“¯‚¶‰ñ“]‚È‚Ì‚ÅA‰Šúp¨‚Æ“¯‚¶Œü‚«‚É‚»‚ë‚¦‚é
 		const math::float4& reference = rest_pose[index].rotation;
 		const float dot = sample.rotation.x * reference.x + sample.rotation.y * reference.y + sample.rotation.z * reference.z + sample.rotation.w * reference.w;
 		const float signed_weight = dot < 0.0f ? -weight : weight;

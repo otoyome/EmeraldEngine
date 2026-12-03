@@ -89,8 +89,6 @@ public:
 	bool get_animation_loop() const;
 	void set_animation_loop(bool flag);
 
-public:
-	//	@tool	アニメーター (設定中は play_animation の再生より優先する)
 	const animator::instance_ptr& get_animator() const { return animator_instance; }
 	bool set_animator_resource(animator_resource_ptr source);
 	animator_resource_ptr get_animator_resource() const { return animator_instance ? animator_instance->get_animator_resource() : nullptr; }
@@ -135,8 +133,9 @@ private:
 	std::vector<model_instance::node_animation> previous_node_animations;
 	std::vector<animation::morph> current_morph_animations;
 
-	animator::instance_ptr animator_instance;	//	@tool	アニメーター
-	animation::pose animator_pose;				//	@tool	アニメーターの出力
+	//	アニメーター情報
+	animator::instance_ptr animator_instance;
+	animation::pose animator_pose;
 
 	//	IK情報
 	bool fixed_updated = false;
