@@ -99,6 +99,10 @@ namespace state_graph
 		virtual std::shared_ptr<state_node> create_state_node(data::id state_index, const data::state& source);
 		virtual std::shared_ptr<machine_node> create_machine_node(data::id machine_index, const data::machine& source);
 
+	protected:
+		//	アクティブステートの時間を進めた時に呼び出される関数
+		virtual void on_state_advanced(const layer& source_layer, const active_state& state) {}
+
 	private:
 		//	通知呼び出し
 		void call_notify(core::hash_key notify, const notify_args& args) const;

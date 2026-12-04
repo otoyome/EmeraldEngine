@@ -8,30 +8,25 @@ namespace state_graph
 	class state_clock
 	{
 	public:
-		//	正規化時間取得
+		//	今回の正規化時間取得
 		double get_normalized_time() const { return normalized; }
 
+		//	前回の正規化時間取得
+		double get_previous_normalized_time() const { return previous_normalized; }
+
+		//	位置を通過したか？
+		bool has_passed(double position, bool is_repeat = false) const;
+
 	public:
-		//	開始位置を設定
+		//	開始位置設定
 		void reset(normalized_time start_time);
 
 		//	時間を進める
 		void advance(seconds delta_seconds, seconds length_seconds);
 
-		//	advance後に time を通過したか?
-		bool has_passed(normalized_time time) const;
-
-	private:
-		//	正規化に使う長さ
-		double get_cycle_seconds() const;
-
-		//	前回から今回までの間に target を通過したか
-		bool has_crossed(double target) const;
-
 	private:
 		double normalized = 0.0;
 		double previous_normalized = 0.0;
-		seconds length_seconds;
 	};
 
 }	//	namespace state_graph

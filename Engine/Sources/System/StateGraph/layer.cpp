@@ -438,6 +438,9 @@ namespace state_graph
 
 		//	時間経過
 		target.clock.advance({ elapsed_time * speed }, target.node->compute_length_seconds(target));
+
+		//	進行直後呼び出し
+		owner.on_state_advanced(*this, target);
 	}
 
 	void layer::update_blend(active_state& target) const
@@ -512,7 +515,8 @@ namespace state_graph
 			return false;
 
 		//	遷移元ステートが終了時間を通過したか?
-		return source->clock.has_passed(*candidate.exit_time);
+		const double exit_time = static_cast<double>(candidate.exit_time->value);
+		return source->clock.has_passed(exit_time, exit_time < 1.0);
 	}
 
 	bool layer::check_conditions(const std::vector<condition>& conditions, std::vector<core::hash_key>& used_triggers) const

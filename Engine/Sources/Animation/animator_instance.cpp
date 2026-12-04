@@ -5,6 +5,114 @@
 #include <cfloat>
 #include <cmath>
 
+namespace animator
+{
+	//	イベントテーブル
+	struct event_table
+	{
+		struct entry
+		{
+			std::uint64_t id = 0;
+			event_handler handler;
+			bool alive = true;
+		};
+
+		std::unordered_map<core::hash_key, std::vector<std::shared_ptr<entry>>> handlers;
+		std::uint64_t next_id = 1;
+	};
+
+}	//	namespace animator
+
+namespace
+{
+	//	イベント時間を正規化時間に算出
+	double compute_event_phase(const animation::data& clip, float event_time)
+	{
+		if (clip.end_time <= 0.0f)
+			return 0.0;
+
+		//	線形
+		const float target = event_time / clip.end_time;
+		if (clip.time_curve.type == animation::interpolation::types::none)
+			return target;
+
+		//	アニメーションカーブがある場合は逆算
+		//	@remainder	逆進行の処理は無くすべきかもしれん
+		float low = 0.0f, high = 1.0f;
+		for (int count = 0; count < 24; ++count)
+		{
+			const float middle = (low + high) * 0.5f;
+			if (clip.time_curve.calculate_time(middle) < target)
+				low = middle;
+			else
+				high = middle;
+		}
+		return high;
+	}
+}
+
+/////////////////////////////////////////////////////////////////////////////////////////////////////////
+animator::event_listener::event_listener(std::weak_ptr<event_table> table, core::hash_key name, std::uint64_t id)
+: table(std::move(table))
+, name(name)
+, id(id)
+{
+}
+
+animator::event_listener::event_listener(event_listener&& other) noexcept
+: table(std::move(other.table))
+, name(other.name)
+, id(other.id)
+{
+	other.table.reset();
+	other.name = 0;
+	other.id = 0;
+}
+
+animator::event_listener& animator::event_listener::operator=(event_listener&& other) noexcept
+{
+	if (this != &other)
+	{
+		remove();
+		table = std::move(other.table);
+		name = other.name;
+		id = other.id;
+		other.table.reset();
+		other.name = 0;
+		other.id = 0;
+	}
+	return *this;
+}
+
+animator::event_listener::~event_listener()
+{
+	remove();
+}
+
+void animator::event_listener::remove()
+{
+	//	テーブルから除外
+	if (const std::shared_ptr<event_table> locked = table.lock())
+	{
+		const auto it = locked->handlers.find(name);
+		if (it != locked->handlers.end())
+		{
+			auto& entries = it->second;
+			for (auto entry = entries.begin(); entry != entries.end(); ++entry)
+			{
+				if ((*entry)->id != id)
+					continue;
+				(*entry)->alive = false;
+				entries.erase(entry);
+				break;
+			}
+		}
+	}
+	table.reset();
+	name = 0;
+	id = 0;
+}
+
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 animator::animation_state_node::animation_state_node(const instance& owner, size_t clip, bool loop)
 : owner(owner)
@@ -41,6 +149,7 @@ state_graph::seconds animator::animation_state_node::compute_child_length_second
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 animator::instance::instance(animation::target_ptr target)
 : target(std::move(target))
+, event_handlers(std::make_shared<event_table>())
 {
 	if (!this->target)
 		return;
@@ -54,6 +163,7 @@ animator::instance::instance(animation::target_ptr target)
 
 	const std::vector<animation::data>& clips = this->target->get_clips();
 	morph_slots.resize(clips.size());
+	clip_events.resize(clips.size());
 	for (size_t index = 0; index < clips.size(); ++index)
 	{
 		//	クリップ名の検索表
@@ -68,6 +178,15 @@ animator::instance::instance(animation::target_ptr target)
 			const auto it = morph_lookup.find(core::generate_hash(morph_tracks[track].morph_name));
 			if (it != morph_lookup.end())
 				slots[track] = it->second;
+		}
+
+		//	イベントは正規化位置に直しておく
+		std::vector<event_entry>& entries = clip_events[index];
+		for (const animation::event& event : clips[index].events)
+		{
+			if (event.function_name.empty())
+				continue;
+			entries.push_back({ core::generate_hash(event.function_name), compute_event_phase(clips[index], event.time), &event });
 		}
 	}
 }
@@ -164,6 +283,19 @@ size_t animator::instance::find_clip(std::string_view name) const
 	return it != clip_lookup.end() ? it->second : animation::target::invalid_index;
 }
 
+animator::event_listener animator::instance::listen_event(std::string_view function_name, event_handler handler)
+{
+	if (function_name.empty() || !handler)
+		return {};
+
+	const core::hash_key key = core::generate_hash(function_name);
+	std::shared_ptr<event_table::entry> entry = std::make_shared<event_table::entry>();
+	entry->id = event_handlers->next_id++;
+	entry->handler = std::move(handler);
+	event_handlers->handlers[key].emplace_back(entry);
+	return event_listener(event_handlers, key, entry->id);
+}
+
 const animation::data* animator::instance::get_clip(size_t index) const
 {
 	if (!target || index >= target->get_clips().size())
@@ -182,6 +314,53 @@ std::shared_ptr<state_graph::state_node> animator::instance::create_state_node(s
 		DEBUG_WARNING_CATEGORY(core::logger::categorys::system, "animator: clip not found[%s]", setting.clip.c_str());
 
 	return std::make_shared<animation_state_node>(*this, clip, setting.loop);
+}
+
+void animator::instance::on_state_advanced(const state_graph::layer& source_layer, const state_graph::active_state& state)
+{
+	if (event_handlers->handlers.empty())
+		return;
+
+	const animation_state_node& source_state = static_cast<const animation_state_node&>(*state.node);
+
+	//	ブレンドツリーは一番重いクリップのイベントだけ処理
+	//	@remainder	この辺りもうすこし検証が必要
+	size_t clip_index = source_state.get_clip();
+	float clip_weight = 1.0f;
+	if (source_state.get_blend_tree())
+	{
+		const state_graph::blend_weight* strongest = nullptr;
+		for (const state_graph::blend_weight& child : state.blend_weights)
+		{
+			if (!strongest || child.weight > strongest->weight)
+				strongest = &child;
+		}
+		if (!strongest || strongest->weight <= 0.0f)
+			return;
+		clip_index = find_clip(strongest->name);
+		clip_weight = strongest->weight;
+	}
+	if (clip_index >= clip_events.size())
+		return;
+
+	//	通過イベントの処理
+	for (const event_entry& entry : clip_events[clip_index])
+	{
+		if (!state.clock.has_passed(entry.phase, source_state.is_loop()))
+			continue;
+
+		const auto it = event_handlers->handlers.find(entry.name);
+		if (it == event_handlers->handlers.end() || it->second.empty())
+			continue;
+
+		const std::vector<std::shared_ptr<event_table::entry>> receivers = it->second;
+		const event_args args{ *this, source_layer, source_state, state, *entry.source, clip_index, clip_weight };
+		for (const auto& receiver : receivers)
+		{
+			if (receiver->alive)
+				receiver->handler(args);
+		}
+	}
 }
 
 void animator::instance::accumulate(size_t clip_index, float weight, double normalized, const animation_state_node& state) const

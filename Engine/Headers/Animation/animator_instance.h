@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+#include <functional>
 #include <memory>
 #include <string_view>
 #include <unordered_map>
@@ -13,6 +15,45 @@
 namespace animator
 {
 	class instance;
+	class animation_state_node;
+	struct event_table;
+
+	//	アニメーションイベントの通知情報
+	struct event_args
+	{
+		instance& owner;								//	オーナー
+		const state_graph::layer& source_layer;			//	発行レイヤー
+		const animation_state_node& source_state;		//	発行ステートノード
+		const state_graph::active_state& state;			//	再生中のステート情報
+		const animation::event& event;					//	イベント本体
+		size_t clip = animation::target::invalid_index;	//	発行クリップ番号
+		float clip_weight = 1.0f;						//	ステート内でのクリップの重み
+	};
+
+	//	イベント関数
+	using event_handler = std::function<void(const event_args&)>;
+
+	//	イベントリスナー
+	class event_listener
+	{
+	public:
+		event_listener() = default;
+		event_listener(std::weak_ptr<event_table> table, core::hash_key name, std::uint64_t id);
+		event_listener(event_listener&& other) noexcept;
+		event_listener& operator=(event_listener&& other) noexcept;
+		~event_listener();
+
+		event_listener(const event_listener&) = delete;
+		event_listener& operator=(const event_listener&) = delete;
+
+		//	登録解除
+		void remove();
+
+	private:
+		std::weak_ptr<event_table> table;	//	オーナー
+		core::hash_key name = 0;			//	イベント名ハッシュ
+		std::uint64_t id = 0;				//	識別ID
+	};
 
 	//	アニメーション再生ステート
 	class animation_state_node : public state_graph::state_node
@@ -45,6 +86,14 @@ namespace animator
 	//	アニメーターインスタンス
 	class instance : public state_graph::graph
 	{
+		//	構築済みのイベント
+		struct event_entry
+		{
+			core::hash_key name = 0;					//	関数名ハッシュ
+			double phase = 0.0;							//	正規化時間
+			const animation::event* source = nullptr;	//	イベント本体
+		};
+
 	public:
 		//	アニメーション対象取得
 		const animation::target_ptr& get_target() const { return target; }
@@ -69,12 +118,15 @@ namespace animator
 		//	クリップ検索
 		size_t find_clip(std::string_view name) const;
 
+		//	イベントリスナー登録
+		[[nodiscard]] event_listener listen_event(std::string_view function_name, event_handler handler);
+
 	protected:
-		//	ステートノード生成
 		std::shared_ptr<state_graph::state_node> create_state_node(state_graph::data::id state_index, const state_graph::data::state& source) override;
+		void on_state_advanced(const state_graph::layer& source_layer, const state_graph::active_state& state) override;
 
 	private:
-		//	1 クリップ分の姿勢を重み付きで足し込む
+		//	1クリップ分の姿勢を蓄積
 		void accumulate(size_t clip_index, float weight, double normalized, const animation_state_node& state) const;
 
 	private:
@@ -82,6 +134,8 @@ namespace animator
 		animator_resource_ptr source;							//	アニメーターリソース
 		std::unordered_map<core::hash_key, size_t> clip_lookup;	//	クリップ名参照テーブル
 		std::vector<std::vector<size_t>> morph_slots;			//	モーフトラック番号
+		std::vector<std::vector<event_entry>> clip_events;		//	イベントリスト
+		std::shared_ptr<event_table> event_handlers;			//	イベントハンドル
 
 	private:	//	作業用
 		const std::vector<data::animation>* building_animations;	//	構築用
