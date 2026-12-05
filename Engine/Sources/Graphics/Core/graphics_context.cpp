@@ -5,7 +5,7 @@
 
 namespace
 {
-	//	StructuredBuffer が必要数を満たさなければ 2 のべき乗で確保し直す
+	//	StructuredBuffer が必要数を満たさなければ2のべき乗で確保し直す
 	void regenerate_structured_buffer(
 		Microsoft::WRL::ComPtr<ID3D11Buffer>& buffer,
 		Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>& shader_resource_view,
@@ -58,19 +58,18 @@ void mesh_container::build_transform_buffers()
 	if (bone_matrix_scratch.empty())
 		bone_matrix_scratch.emplace_back();
 
+	//	バッファ生成
 	regenerate_structured_buffer(primitive_header_buffer, primitive_header_srv, primitive_header_capacity,
 		sizeof(common_pipeline_states::primitive_header), primitive_header_scratch.size());
 	regenerate_structured_buffer(bone_matrix_buffer, bone_matrix_srv, bone_matrix_capacity,
 		sizeof(math::float4x4), bone_matrix_scratch.size());
 
+	//	GPU転送
 	auto& upload_list = render_data::instance()->get_upload_list();
-	auto upload_range = [&](ID3D11Buffer* buffer, const void* source, UINT byte_size)
-	{
-		upload_list.update_buffer(buffer, 0, source, byte_size);
-	};
-	upload_range(primitive_header_buffer.Get(), primitive_header_scratch.data(),
+	upload_list.update_buffer(primitive_header_buffer.Get(), 0, primitive_header_scratch.data(),
 		static_cast<UINT>(primitive_header_scratch.size() * sizeof(common_pipeline_states::primitive_header)));
-	upload_range(bone_matrix_buffer.Get(), bone_matrix_scratch.data(),
+		
+	upload_list.update_buffer(bone_matrix_buffer.Get(), 0, bone_matrix_scratch.data(),
 		static_cast<UINT>(bone_matrix_scratch.size() * sizeof(math::float4x4)));
 }
 

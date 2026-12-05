@@ -185,6 +185,8 @@ bool effect_resource::save_file(std::string_view file_path)
 
 bool effect_resource::load_file(std::string_view file_path)
 {
+	clips.invalidate();
+
 	resource::asset_file_header header;
 	std::vector<char> body;
 	if (!resource::read_asset_file(file_path, resource::asset_types::effect, header, body))

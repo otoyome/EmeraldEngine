@@ -92,6 +92,7 @@ public:
 	inline const std::vector<particle>& get_particles() const {return particles;}
 	inline const std::vector<decal>& get_decals() const {return decals;}
 	inline const std::vector<animation::data>& get_animations() const {return animations;}
+	inline animation::clip_list_ptr get_clips() const { return clips.acquire(animations); }
 
 #if defined(USE_IMGUI)
 	inline std::vector<node>& get_nodes_for_editor() {return nodes;}
@@ -106,8 +107,14 @@ public:
 	effect_resource(std::string_view file_path);
 	~effect_resource();
 
+	//	ノード情報を取得
 	bool compute_animation_nodes(std::vector<animation::node>& nodes, size_t animation_index, float time) const;
 	bool compute_animation_node(animation::node& node, size_t animation_index, size_t node_index, float time) const;
+
+#if defined(USE_IMGUI)
+	//	クリップ再生成
+	inline void invalidate_clips() { clips.invalidate(); }
+#endif	//	defined(USE_IMGUI)
 
 private:
 	bool save_file(std::string_view file_path);
@@ -121,6 +128,7 @@ private:
 	std::vector<particle> particles;			//	パーティクル情報
 	std::vector<decal> decals;					//	デカール情報
 	std::vector<animation::data> animations;	//	アニメーション情報
+	animation::clip_cache clips;				//	実行用アニメーションクリップ
 };
 
 using effect_resource_ptr	= std::shared_ptr<effect_resource>;

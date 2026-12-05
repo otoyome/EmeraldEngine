@@ -52,6 +52,8 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Headers\Animation\animation_data_version.h" />
+    <ClInclude Include="Headers\Animation\animation_clip.h" />
+    <ClInclude Include="Headers\Animation\animation_data.h" />
     <ClInclude Include="Headers\Animation\animation_resource.h" />
     <ClInclude Include="Headers\Animation\animation_target.h" />
     <ClInclude Include="Headers\Animation\animator_desc.h" />
@@ -205,6 +207,7 @@
     <ClInclude Include="Headers\Audio\sound_player.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Sources\Animation\animation_clip.cpp" />
     <ClCompile Include="Sources\Animation\animation_resource.cpp" />
     <ClCompile Include="Sources\Animation\animator_instance.cpp" />
     <ClCompile Include="Sources\Animation\animator_resource.cpp" />

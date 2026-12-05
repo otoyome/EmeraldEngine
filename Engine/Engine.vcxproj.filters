@@ -267,6 +267,12 @@
     <ClInclude Include="Headers\Animation\animation_data_version.h">
       <Filter>Headers\Animation</Filter>
     </ClInclude>
+    <ClInclude Include="Headers\Animation\animation_clip.h">
+      <Filter>Headers\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\Animation\animation_data.h">
+      <Filter>Headers\Animation</Filter>
+    </ClInclude>
     <ClInclude Include="Headers\Animation\animation_resource.h">
       <Filter>Headers\Animation</Filter>
     </ClInclude>
@@ -722,6 +728,9 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Sources\Animation\animation_clip.cpp">
+      <Filter>Sources\Animation</Filter>
+    </ClCompile>
     <ClCompile Include="Sources\Animation\animation_resource.cpp">
       <Filter>Sources\Animation</Filter>
     </ClCompile>

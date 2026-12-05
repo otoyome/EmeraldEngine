@@ -186,6 +186,7 @@ public:
 	inline const std::vector<mesh>& get_meshes() const {return  meshes;}
 	inline const std::vector<morph>& get_morphes() { return morphes; }
 	inline const std::vector<animation::data>& get_animations() const {return animations;}
+	inline animation::clip_list_ptr get_clips() const { return clips.acquire(animations); }
 	inline const std::vector<capsule_shadow>& get_capsule_shadows() const {return capsule_shadows;}
 
 #if defined(USE_IMGUI)
@@ -209,6 +210,11 @@ public:
 	size_t get_node_index_from_name(std::string_view name) const;
 	size_t get_mesh_index_from_name(std::string_view name) const;
 
+#if defined(USE_IMGUI)
+	//	ÉNÉäÉbÉvçƒê∂ê¨
+	inline void invalidate_clips() { clips.invalidate(); }
+#endif	//	defined(USE_IMGUI)
+
 public:
 	void rebuild_meshlet_data();
 
@@ -224,6 +230,7 @@ private:
 	std::vector<mesh> meshes;
 	std::vector<morph> morphes;
 	std::vector<animation::data> animations;
+	animation::clip_cache clips;
 	std::vector<capsule_shadow> capsule_shadows;
 };
 

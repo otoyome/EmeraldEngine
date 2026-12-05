@@ -601,14 +601,14 @@ void animator_editor_window::imgui_render_state_inspector(id state_index)
 
 	ImGui::SeparatorText("Motion");
 	const bool use_blend_tree = state.blend_tree != invalid_id;
-	if (ImGui::RadioButton("clip", !use_blend_tree) && use_blend_tree)
+	if (ImGui::RadioButton("clip##motion_type", !use_blend_tree) && use_blend_tree)
 	{
 		state.blend_tree = invalid_id;
 		animator_graph_edit::remove_unused_blend_trees(graph);
 		notify_changed();
 	}
 	ImGui::SameLine();
-	if (ImGui::RadioButton("blend tree", use_blend_tree) && !use_blend_tree)
+	if (ImGui::RadioButton("blend tree##motion_type", use_blend_tree) && !use_blend_tree)
 	{
 		animator_graph_edit::add_blend_tree(graph, state_index);
 		notify_changed();

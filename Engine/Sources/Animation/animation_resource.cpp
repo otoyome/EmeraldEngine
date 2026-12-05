@@ -462,6 +462,8 @@ size_t animation_resource::get_index_from_name(std::string_view name) const
 
 bool animation_resource::add_animation_data(const animation::data& data)
 {
+	clips.invalidate();
+
 	auto it = std::find_if(animations.begin(),
 						animations.end(),
 						[&](const animation::data& d)
@@ -503,6 +505,8 @@ bool animation_resource::serialize(std::string_view file_path)
 
 bool animation_resource::deserialize(std::string_view file_path)
 {
+	clips.invalidate();
+
 	std::ifstream istream(file_path.data(), std::ios::binary);
 	if(istream.is_open())
 	{
