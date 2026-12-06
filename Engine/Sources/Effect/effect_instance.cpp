@@ -260,11 +260,10 @@ float effect_instance::get_animation_time() const
 
 float effect_instance::get_animation_end_time() const
 {
-	if (!resource)
+	if (!clips || clips->empty())
 		return 0.0f;
 
-	auto& animations = resource->get_animations();
-	return animations.empty() ? 0.0f : animations[0].end_time;
+	return clips->front().end_time;
 }
 
 void effect_instance::set_animation_time(float animation_time)
@@ -298,6 +297,8 @@ effect_instance::effect_instance(effect_resource_ptr resource)
 : effect_instance()
 {
 	this->resource = resource;
+	if (resource)
+		clips = resource->get_clips();
 	build();
 }
 
@@ -319,27 +320,26 @@ void effect_instance::update(float elapsed_time)
 	//	アニメーション更新
 	previous_animation_time = animation_time;
 	animation_time += elapsed_time * animation_speed;
-	auto& animations = resource->get_animations();
-	if (!animations.empty())
+	if (clips && !clips->empty())
 	{
-		static constexpr int animation_index = 0;	//	0番のみ
+		const animation::clip& clip = clips->front();	//	0番のみ
 
 		if (is_flag(effect_instance::flags::animation_loop))
 		{
-			animation_time = fmodf(animation_time, animations[animation_index].end_time);
+			animation_time = fmodf(animation_time, clip.end_time);
 		}
 		else
 		{
-			animation_time = std::clamp(animation_time, 0.0f, animations[animation_index].end_time);
+			animation_time = std::clamp(animation_time, 0.0f, clip.end_time);
 		}
 
-		size_t animation_node_count = animations[animation_index].nodes.size();
+		size_t animation_node_count = clip.nodes.size();
 		if (node_animations.size() < nodes.size())
 			node_animations.resize(nodes.size());
 		for (size_t index = 0; index < nodes.size() && index < animation_node_count; ++index)
 		{
 			animation::node an;
-			if (!resource->compute_animation_node(an, animation_index, index, animation_time))
+			if (!clip.compute_animation(an, index, math::clamp(animation_time, 0.0f, clip.end_time)))
 				continue;
 
 			node_animations[index] = an;

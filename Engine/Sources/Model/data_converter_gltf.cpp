@@ -582,7 +582,9 @@ namespace
 				animation.end_time = compute_end_time(gltf_animation);
 
 				//	ÉmÅ[ÉhèÓïÒÇÃÇ›ìoò^
-				animation.nodes.resize(nodes.size());
+				animation.nodes.reserve(nodes.size());
+				for (auto& node : nodes)
+					animation.nodes.emplace_back().node_name = node.name;
 				for (float sampling_time = 0; sampling_time <= animation.end_time; sampling_time += data_converter::animation_sampling_rate)
 				{
 					for (UINT node_index = 0; node_index < gltf_animation.nodes.size(); ++node_index)
@@ -591,7 +593,6 @@ namespace
 
 						auto pose = gltf_animation.nodes[node_index].calculate(sampling_time);
 						auto& n = animation.nodes[animation_node_index];
-						n.node_name = gltf_animation.nodes[node_index].node_name;
 						auto& na = n.nodes.emplace_back();
 						na.time = sampling_time;
 						na.scale = pose.scale;
@@ -877,6 +878,10 @@ bool data_converter::gltf::convert(animation_resource& resource, const convert_a
 
 		//	ÉmÅ[ÉhèÓïÒÇÃÇ›ìoò^
 		animation.nodes.resize(sorted_nodes.size());
+
+		//	ÉmÅ[Éhñºê›íË
+		for (const sorted_node& sorted : sorted_nodes)
+			animation.nodes[sorted.dest_index].node_name = gltf_nodes[sorted.src_index].name;
 		for (float sampling_time = 0; sampling_time <= animation.end_time; sampling_time += data_converter::animation_sampling_rate)
 		{
 			for (UINT node_index = 0; node_index < gltf_animation.nodes.size(); ++node_index)

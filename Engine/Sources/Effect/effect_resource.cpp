@@ -97,38 +97,6 @@ effect_resource::~effect_resource()
 {
 }
 
-bool effect_resource::compute_animation_nodes(std::vector<animation::node>& nodes, size_t animation_index, float time) const
-{
-	nodes.clear();
-
-	size_t node_index = 0;
-	if (animation_index >= animations.size())
-	{
-		nodes.resize(animations[0].nodes.size());
-		for (auto& node : animations[0].nodes)
-		{
-			nodes[node_index++] = node.nodes[0];
-		}
-		return false;
-	}
-
-	auto& animation = animations[animation_index];
-	float calculate_time = math::clamp(time, 0.0f, animation.end_time);
-	nodes.resize(animation.nodes.size());
-	return animation.compute_animation(nodes, calculate_time);
-}
-
-bool effect_resource::compute_animation_node(animation::node& node, size_t animation_index, size_t node_index, float time) const
-{
-	if (animation_index >= animations.size())
-	{
-		return false;
-	}
-	auto& animation = animations[animation_index];
-	float calculate_time = math::clamp(time, 0.0f, animation.end_time);
-	return animation.compute_animation(node, node_index, calculate_time);
-}
-
 void effect_resource::build()
 {
 	//	デカール情報の構築

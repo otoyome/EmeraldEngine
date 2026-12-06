@@ -416,6 +416,7 @@ namespace
 				{
 					animation.nodes.emplace_back();
 					auto& na = animation.nodes.back();
+					na.node_name = nodes[0].name;
 					na.nodes.emplace_back();
 					na.nodes.back().time = 0.0f;
 					na.nodes.back().scale.x = ScaleFactorForMMDtoEMO;
@@ -428,6 +429,7 @@ namespace
 				{
 					animation.nodes.emplace_back();
 					auto& na = animation.nodes.back();
+					na.node_name = node.name;
 					na.nodes.emplace_back();
 					na.nodes.back().time = 0.0f;
 					na.nodes.back().scale = node.calculate_data.init_scale;
@@ -435,10 +437,11 @@ namespace
 					na.nodes.back().translation = node.calculate_data.init_translation;
 				}
 				//	ÉÅÉbÉVÉÖÉmÅ[Éhï™ìoò^
-				for(auto& node : meshes)
+				for(auto& mesh : meshes)
 				{
 					animation.nodes.emplace_back();
 					auto& na = animation.nodes.back();
+					na.node_name = nodes[mesh.node_index].name;
 					na.nodes.emplace_back();
 				}
 				animations.emplace_back(animation);
@@ -457,6 +460,7 @@ namespace
 				{
 					animation.nodes.emplace_back();
 					auto& aa = animation.nodes.back();
+					aa.node_name = nodes[0].name;
 					aa.nodes.emplace_back();
 					auto& sa = aa.nodes.back();
 					sa.scale.x = ScaleFactorForMMDtoEMO;
@@ -473,9 +477,9 @@ namespace
 				}
 
 				//	É{Å[Éìï™ÇÃÉmÅ[ÉhÇìoò^
-				for (auto& nodes : pmx_animation.second.nodes)
+				for (size_t node_index = 0; node_index < pmx_animation.second.nodes.size(); ++node_index)
 				{
-					animation.nodes.emplace_back();
+					animation.nodes.emplace_back().node_name = loader.get_nodes()[node_index].name;
 				}
 				float sampling_rate = system_units::convert_fps_to_sec(1.0f);
 				float sampling_time = 0;
@@ -515,10 +519,11 @@ namespace
 				}
 
 				//	ÉÅÉbÉVÉÖÉmÅ[Éhï™ìoò^
-				for (auto& node : meshes)
+				for (auto& mesh : meshes)
 				{
 					animation.nodes.emplace_back();
 					auto& aa = animation.nodes.back();
+					aa.node_name = nodes[mesh.node_index].name;
 					aa.nodes.emplace_back();
 					auto& sa = aa.nodes.back();
 					aa.nodes.emplace_back();
@@ -633,6 +638,7 @@ bool data_converter::mmd::convert(animation_resource& resource, const convert_an
 		{
 			animation.nodes.emplace_back();
 			auto& aa = animation.nodes.back();
+			aa.node_name = nodes[0].name;
 			aa.nodes.emplace_back();
 			auto& sa = aa.nodes.back();
 			sa.scale.x = ScaleFactorForMMDtoEMO;
@@ -649,9 +655,9 @@ bool data_converter::mmd::convert(animation_resource& resource, const convert_an
 		}
 
 		//	É{Å[Éìï™ÇÃÉmÅ[ÉhÇìoò^
-		for (auto& nodes : pmx_animation.second.nodes)
+		for (size_t node_index = 0; node_index < pmx_animation.second.nodes.size(); ++node_index)
 		{
-			animation.nodes.emplace_back();
+			animation.nodes.emplace_back().node_name = model->get_nodes()[node_index].name;
 		}
 		float sampling_time = 0;
 		for(sampling_time = 0; sampling_time <= animation.end_time; sampling_time += AnimationSamplingRate)
@@ -690,10 +696,11 @@ bool data_converter::mmd::convert(animation_resource& resource, const convert_an
 		}
 
 		//	ÉÅÉbÉVÉÖÉmÅ[Éhï™ìoò^
-		for (auto& node : meshes)
+		for (auto& mesh : meshes)
 		{
 			animation.nodes.emplace_back();
 			auto& aa = animation.nodes.back();
+			aa.node_name = nodes[mesh.node_index].name;
 			aa.nodes.emplace_back();
 			auto& sa = aa.nodes.back();
 			aa.nodes.emplace_back();

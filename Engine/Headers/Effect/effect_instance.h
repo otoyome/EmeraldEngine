@@ -78,6 +78,7 @@ public:
 	void set_name(std::string_view name);
 
 	const effect_resource_ptr get_resource() const;
+	inline const animation::clip_list_ptr& get_clips() const { return clips; }
 
 	const math::float3& get_scale() const;
 	void set_scale(const math::float3& scale);
@@ -143,6 +144,7 @@ private:
 	std::string name;
 	UINT system_flags;
 	effect_resource_ptr resource;
+	animation::clip_list_ptr clips;
 
 	std::vector<node> nodes;
 	std::vector<model> models;

@@ -107,10 +107,6 @@ public:
 	effect_resource(std::string_view file_path);
 	~effect_resource();
 
-	//	ノード情報を取得
-	bool compute_animation_nodes(std::vector<animation::node>& nodes, size_t animation_index, float time) const;
-	bool compute_animation_node(animation::node& node, size_t animation_index, size_t node_index, float time) const;
-
 #if defined(USE_IMGUI)
 	//	クリップ再生成
 	inline void invalidate_clips() { clips.invalidate(); }
