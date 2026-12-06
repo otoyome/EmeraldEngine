@@ -104,20 +104,20 @@ void model_object::fixed_update(float elapsed_time)
 	}
 
 	//	アニメーション更新
-	auto& animations = model_instance->get_resource()->get_animations();
-	if (!animations.empty())
+	const animation::clip_list_ptr& clips = model_instance->get_clips();
+	if (clips && animation_index < clips->size())
 	{
-		auto& animation_data = animations[animation_index];
-		float previous_time = (std::min)(animation_time, animation_data.end_time);
+		const animation::clip& clip = (*clips)[animation_index];
+		float previous_time = (std::min)(animation_time, clip.end_time);
 		animation_time += elapsed_time * animation_speed;
-		if (animation_loop && animation_data.end_time > 0.0f && animation_time > animation_data.end_time)
+		if (animation_loop && clip.end_time > 0.0f && animation_time > clip.end_time)
 		{
-			animation_time = fmodf(animation_time, animation_data.end_time);
+			animation_time = fmodf(animation_time, clip.end_time);
 		}
-		float current_time = (std::min)(animation_time, animation_data.end_time);
+		float current_time = (std::min)(animation_time, clip.end_time);
 
-		update_node_animation(animation_data, current_time, previous_time);
-		update_morph_animation(animation_data, current_time, previous_time);
+		update_node_animation(clip, current_time, previous_time);
+		update_morph_animation(clip, current_time, previous_time);
 	}
 	fixed_updated = true;
 }
@@ -351,19 +351,19 @@ void model_object::on_finalize()
 	ik_solver.reset();
 }
 
-void model_object::update_node_animation(const animation::data& animation_data, float current_time, float previous_time)
+void model_object::update_node_animation(const animation::clip& clip, float current_time, float previous_time)
 {
 	//	アニメーション算出
 	model_instance->compute_animation_nodes(current_node_animations, animation_index, current_time);
 
 	float delta_time = current_time - previous_time;
 	if (animation_loop && previous_time > current_time)
-		delta_time += animation_data.end_time;
+		delta_time += clip.end_time;
 
 	//	ルートモーション
-	if (animation_data.root_motion_xz || animation_data.root_motion_y || animation_data.root_rotation)
+	if (clip.root_motion_xz || clip.root_motion_y || clip.root_rotation)
 	{
-		size_t node_index = model_instance->get_node_index_by_name(animation_data.root_motion_node_name);
+		size_t node_index = model_instance->get_node_index_by_name(clip.root_motion_node_name);
 		if (node_index != model_resource::invalid_id)
 		{
 			//	ワールド行列
@@ -375,7 +375,7 @@ void model_object::update_node_animation(const animation::data& animation_data, 
 			model_instance->compute_animation_node(begin_node_animation, animation_index, node_index, 0.0f);
 			model_instance->compute_animation_node(previous_node_animation, animation_index, node_index, previous_time);
 
-			if (animation_data.root_motion_xz || animation_data.root_motion_y)
+			if (clip.root_motion_xz || clip.root_motion_y)
 			{
 				//	ローカル移動値を算出
 				math::float3 local_translation;
@@ -384,7 +384,7 @@ void model_object::update_node_animation(const animation::data& animation_data, 
 					if (!is_end_compite_animation)
 					{
 						is_end_compite_animation = true;
-						model_instance->compute_animation_node(end_node_animation, animation_index, node_index, animation_data.end_time);
+						model_instance->compute_animation_node(end_node_animation, animation_index, node_index, clip.end_time);
 					}
 					local_translation.x = (end_node_animation.translation.x - previous_node_animation.translation.x) + (current_node_animation.translation.x - begin_node_animation.translation.x);
 					local_translation.y = (end_node_animation.translation.y - previous_node_animation.translation.y) + (current_node_animation.translation.y - begin_node_animation.translation.y);
@@ -410,24 +410,24 @@ void model_object::update_node_animation(const animation::data& animation_data, 
 
 				//	アニメーション側から情報を破棄
 				{
-					if (!animation_data.root_motion_xz)
+					if (!clip.root_motion_xz)
 					{
 						global_translation.x = 0;
 						global_translation.z = 0;
 					}
-					if (!animation_data.root_motion_y)
+					if (!clip.root_motion_y)
 					{
 						global_translation.y = 0;
 					}
 
 					math::vector3f global_position = math::vector3f::transform_normal(current_node_animation.translation, parent_global_transform);
 
-					if (animation_data.root_motion_xz)
+					if (clip.root_motion_xz)
 					{
 						global_position.x = 0;
 						global_position.z = 0;
 					}
-					if (animation_data.root_motion_y)
+					if (clip.root_motion_y)
 					{
 						global_position.y = 0;
 					}
@@ -448,7 +448,7 @@ void model_object::update_node_animation(const animation::data& animation_data, 
 					on_root_animation_translation(world_translation, delta_time);
 			}
 
-			if (animation_data.root_rotation)
+			if (clip.root_rotation)
 			{
 				//	ローカル回転を算出
 				math::quaternionf local_rotation_quaternion;
@@ -457,7 +457,7 @@ void model_object::update_node_animation(const animation::data& animation_data, 
 					if (!is_end_compite_animation)
 					{
 						is_end_compite_animation = true;
-						model_instance->compute_animation_node(end_node_animation, animation_index, node_index, animation_data.end_time);
+						model_instance->compute_animation_node(end_node_animation, animation_index, node_index, clip.end_time);
 					}
 					local_rotation_quaternion = math::quaternionf(end_node_animation.rotation) * math::quaternionf(previous_node_animation.rotation).inverted();
 					local_rotation_quaternion *= math::quaternionf(current_node_animation.rotation) * math::quaternionf(begin_node_animation.rotation).inverted();
@@ -512,28 +512,28 @@ void model_object::update_node_animation(const animation::data& animation_data, 
 	}
 
 	//	IK制御用の情報を保存
-	animation_foot_ik = animation_data.foot_ik;
-	animation_hand_ik = animation_data.hand_ik;
-	animation_aim_ik = animation_data.aim_ik;
+	animation_foot_ik = clip.foot_ik;
+	animation_hand_ik = clip.hand_ik;
+	animation_aim_ik = clip.aim_ik;
 
 	//	ノード姿勢設定
 	model_instance->set_node_poses(current_node_animations);
 	dirty = true;
 }
 
-void model_object::update_morph_animation(const animation::data& animation_data, float current_time, float previous_time)
+void model_object::update_morph_animation(const animation::clip& clip, float current_time, float previous_time)
 {
-	if (animation_data.morphs.empty())
+	if (clip.morphs.empty())
 		return;
 
 	//	アニメーション算出
-	animation_data.compute_animation(current_morph_animations, current_time);
+	clip.compute_animation(current_morph_animations, current_time);
 
 	//	モーフ設定
-	const size_t morph_count = std::min(current_morph_animations.size(), animation_data.morphs.size());
+	const size_t morph_count = std::min(current_morph_animations.size(), clip.morphs.size());
 	for (size_t index = 0; index < morph_count; ++index)
 	{
-		model_instance->set_morph(animation_data.morphs[index].morph_name, current_morph_animations[index]);
+		model_instance->set_morph(clip.morphs[index].morph_name, current_morph_animations[index]);
 	}
 }
 

@@ -106,8 +106,8 @@ private:
 	void on_finalize() override;
 
 private:
-	void update_node_animation(const animation::data& animation_data, float current_time, float previous_time);
-	void update_morph_animation(const animation::data& animation_data, float current_time, float previous_time);
+	void update_node_animation(const animation::clip& clip, float current_time, float previous_time);
+	void update_morph_animation(const animation::clip& clip, float current_time, float previous_time);
 	void update_animator(float elapsed_time);
 	void update_ik();
 

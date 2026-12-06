@@ -276,6 +276,7 @@ animation::clip_list_ptr animation::clip_cache::acquire(const std::vector<data>&
 	clip_list_ptr clips = cached.lock();
 	if (!clips)
 	{
+		//	ƒNƒŠƒbƒv¶¬
 		clips = build_clips(sources);
 		cached = clips;
 	}

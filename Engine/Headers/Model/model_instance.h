@@ -66,6 +66,7 @@ public:
 	void set_lod_distance_range(math::float2 range) {lod_distance_range.x = math::max(range.x, 0.0f); lod_distance_range.y = math::max(range.y, lod_distance_range.x);}
 
 	inline const model_resource_ptr get_resource() const { return resource; }
+	inline const animation::clip_list_ptr& get_clips() const { return clips; }
 	inline const std::vector<node>& get_nodes() const { return nodes; }
 	inline std::vector<node>& get_nodes() { return nodes; }
 	inline const std::vector<material_instance>& get_materials() const { return materials; }
@@ -110,6 +111,7 @@ private:
 	UINT unique_id = 0;
 	math::float2 lod_distance_range = {0.0f, 10000.0f};
 	model_resource_ptr resource;
+	animation::clip_list_ptr clips;
 	math::transformd world;
 	math::transformd previous_world;
 

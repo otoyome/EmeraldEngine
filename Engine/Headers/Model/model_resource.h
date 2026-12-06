@@ -203,9 +203,6 @@ public:
 	model_resource(std::string_view file_path);
 	~model_resource();
 
-	bool compute_animation_nodes(std::vector<animation::node>& nodes, size_t animation_index, float time) const;
-	bool compute_animation_node(animation::node& node, size_t animation_index, size_t node_index, float time) const;
-
 	size_t get_animation_index_from_name(std::string_view name) const;
 	size_t get_node_index_from_name(std::string_view name) const;
 	size_t get_mesh_index_from_name(std::string_view name) const;

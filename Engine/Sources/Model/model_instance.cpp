@@ -26,6 +26,8 @@ model_instance::model_instance(std::shared_ptr<model_resource> resource)
 : model_instance()
 {
 	this->resource = resource;
+	if (resource)
+		clips = resource->get_clips();
 	build_model();
 }
 
@@ -35,18 +37,34 @@ model_instance::~model_instance()
 
 bool model_instance::compute_animation_nodes(std::vector<node_animation>& nodes, size_t animation_index, float time) const
 {
-	if (!resource)
+	nodes.clear();
+	if (!clips || clips->empty())
 		return false;
 
-	return resource->compute_animation_nodes(nodes, animation_index, time);
+	if (animation_index >= clips->size())
+	{
+		const animation::clip& first = clips->front();
+		nodes.resize(first.nodes.size());
+		for (size_t node_index = 0; node_index < first.nodes.size(); ++node_index)
+		{
+			if (!first.nodes[node_index].nodes.empty())
+				nodes[node_index] = first.nodes[node_index].nodes.front();
+		}
+		return false;
+	}
+
+	const animation::clip& clip = (*clips)[animation_index];
+	nodes.resize(clip.nodes.size());
+	return clip.compute_animation(nodes, math::clamp(time, 0.0f, clip.end_time));
 }
 
 bool model_instance::compute_animation_node(node_animation& node, size_t animation_index, size_t node_index, float time) const
 {
-	if (!resource)
+	if (!clips || animation_index >= clips->size())
 		return false;
 
-	return resource->compute_animation_node(node, animation_index, node_index, time);
+	const animation::clip& clip = (*clips)[animation_index];
+	return clip.compute_animation(node, node_index, math::clamp(time, 0.0f, clip.end_time));
 }
 
 void model_instance::set_node_poses(const std::vector<node_animation>& node_animations)
