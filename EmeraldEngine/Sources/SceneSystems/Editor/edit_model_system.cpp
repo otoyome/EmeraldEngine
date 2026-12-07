@@ -58,14 +58,14 @@ bool edit_model_system::initialize_core()
 	{
 		//	平行光源生成
 		{
-			auto light = std::make_shared<directional_light_object>("平行光源");
-			light->set_flag(light::flags::use_shadow, false);
-			register_object(light);
+			directional_light = std::make_shared<directional_light_object>("平行光源");
+			directional_light->set_flag(light::flags::use_shadow, false);
+			register_object(directional_light);
 		}
 
 		//	間接光生成
 		{
-			auto sky_light = std::make_shared<sky_light_object>("スカイライト");
+			sky_light = std::make_shared<sky_light_object>("スカイライト");
 
 			texture_resource_ptr ibl_texture;
 			ibl_texture = texture_resource_utility::load_texture_resource("Assets/Resources/Textures/hilly_terrain_01_puresky_4k/diffuse_iem.etx");
@@ -85,6 +85,8 @@ bool edit_model_system::initialize_core()
 bool edit_model_system::uninitialize_core()
 {
 	get_context().get_objects().unregister_object(edit_model);
+	directional_light.reset();
+	sky_light.reset();
 	return uninitialize_edit_core();
 }
 

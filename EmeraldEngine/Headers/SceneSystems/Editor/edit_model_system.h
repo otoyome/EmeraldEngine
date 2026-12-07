@@ -20,6 +20,9 @@
 #include "Editor/editor_transaction.h"
 #include "Editor/editor_edit_tracker.h"
 
+class directional_light_object;
+class sky_light_object;
+
 class edit_model_system : public scene_system
 {
 	SCENE_SYSTEM_DECRLEAR(edit_model_system, scene_system)
@@ -86,6 +89,7 @@ private:	//	編集ウィンドウ纏め系
 	void imgui_render_mesh_list();
 	void imgui_render_material_list();
 	void imgui_render_material_detail();
+	void imgui_render_lighting();
 
 private:	//	頂点カラー編集系
 	bool initialize_vertex_color_edit();
@@ -131,6 +135,10 @@ private:
 private:
 	std::shared_ptr<camera_object> main_camera;
 	std::shared_ptr<editor_camera_object> editor_camera;
+
+private:	//	ライティング確認系
+	std::shared_ptr<directional_light_object> directional_light;
+	std::shared_ptr<sky_light_object> sky_light;
 
 private:
 	std::shared_ptr<model_object> edit_model;

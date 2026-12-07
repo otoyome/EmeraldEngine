@@ -7,6 +7,7 @@
 #include "Graphics/View/scene_view.h"
 
 #include "Object/Graphics/light_object.h"
+#include "Object/Graphics/light_probe_object.h"
 
 #include "Object/Graphics/model_object.h"
 
@@ -22,6 +23,10 @@ namespace
 	constexpr const TCHAR* ModelFileDialogFilter =
 		L"モデルファイル (*.emo, *.pmx, *.gltf, *.glb)\0*.emo;*.pmx;*.gltf;*.glb;\0\
 		すべてのファイル (*.*)\0*.*\0";
+
+	constexpr float GameDirectionalLightIntensity = 100000.0f;	//	平行光源の照度[lx]
+	constexpr int GameDirectionalLightKelvin = 5500;			//	平行光源の色温度
+	constexpr float GameSkyLightIntensity = 5000.0f;			//	スカイライトの強度
 }
 
 bool edit_model_system::initialize_edit_core()
@@ -141,6 +146,12 @@ void edit_model_system::imgui_render_panel(panel_regions region)
 					imgui_retarget_window();
 					ImGui::EndTabItem();
 				}
+				//	ライティング・露出の確認用ウィンドウ
+				if (ImGui::BeginTabItem("Lighting"))
+				{
+					imgui_render_lighting();
+					ImGui::EndTabItem();
+				}
 				ImGui::EndTabBar();
 			}
 			break;
@@ -159,6 +170,47 @@ void edit_model_system::imgui_render_panel(panel_regions region)
 			imgui_render_animation_timeline();
 			break;
 		}
+	}
+}
+
+void edit_model_system::imgui_render_lighting()
+{
+	if (ImGui::Button("Match Game Lighting"))
+	{
+		if (directional_light)
+		{
+			directional_light->set_world_rotation(math::quaterniond(0.19329000762913077, 0.7305895583788428, -0.2303539685055109, 0.6130374534498688));
+			directional_light->set_flag(light::flags::use_shadow, true);
+			directional_light->set_intensity(GameDirectionalLightIntensity);
+			directional_light->set_color(math::float3(1.0f, 1.0f, 1.0f));
+			if (light_ptr target = directional_light->get_light())
+			{
+				target->set_color_mode(light::color_modes::filter_and_temperature);
+				target->set_kelvin(GameDirectionalLightKelvin);
+			}
+		}
+		if (sky_light)
+		{
+			sky_light->set_intensity(GameSkyLightIntensity);
+			sky_light->set_color(math::float3(1.0f, 1.0f, 1.0f));
+		}
+	}
+	ImGui::Separator();
+
+	//	平行光源(向き・強度・色温度・影)
+	if (directional_light && ImGui::CollapsingHeader("Directional Light", ImGuiTreeNodeFlags_DefaultOpen))
+		directional_light->imgui_render_inspector();
+
+	//	スカイライト(強度・IBL)
+	if (sky_light && ImGui::CollapsingHeader("Sky Light"))
+		sky_light->imgui_render_inspector();
+
+	//	ポストプロセスボリューム(露出)はシーンファイル側に置いてあるので検索する
+	auto volumes = get_context().get_objects().search_objects<post_process_volume_object>();
+	if (!volumes.empty() && ImGui::CollapsingHeader("Post Process Volume", ImGuiTreeNodeFlags_DefaultOpen))
+	{
+		for (auto& volume : volumes)
+			volume->imgui_render_inspector();
 	}
 }
 
