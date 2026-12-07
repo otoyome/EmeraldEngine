@@ -533,6 +533,76 @@ namespace
 				clear_active_timeline();
 			}
 			ImGui::EndDisabled();
+
+			//	キー削減
+			ImGui::SameLine();
+			ImGui::BeginDisabled(animation_data->nodes.empty());
+			if (ImGui::Button("Reduce Keys"))
+				ImGui::OpenPopup("##reduce_keys");
+			ImGui::EndDisabled();
+			render_reduce_keys_popup();
+		}
+
+		//	キー削減の設定と実行
+		void render_reduce_keys_popup()
+		{
+			if (!ImGui::BeginPopup("##reduce_keys"))
+				return;
+
+			ImGui::DragFloat("translation", &reduce_tolerances.translation, 0.00001f, 0.0f, FLT_MAX, "%.6f");
+			ImGui::DragFloat("rotation (deg)", &reduce_tolerances.rotation, 0.001f, 0.0f, 180.0f, "%.4f");
+			ImGui::DragFloat("scale", &reduce_tolerances.scale, 0.00001f, 0.0f, FLT_MAX, "%.6f");
+
+			//	ノード行を選択している時だけ対象を絞れる
+			const bool track_selected =
+				active_timeline == timeline_category::node &&
+				selected_node_index < animation_data->nodes.size();
+			ImGui::BeginDisabled(!track_selected);
+			ImGui::Checkbox("selected track only", &reduce_selected_track_only);
+			ImGui::EndDisabled();
+			ImGui::Checkbox("keep selected keys", &reduce_keep_selected_keys);
+
+			ImGui::Text("keys : %zu", count_node_keys());
+			if (ImGui::Button("Apply"))
+			{
+				reduce_node_keys(track_selected && reduce_selected_track_only);
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::EndPopup();
+		}
+
+		//	ノードのキー総数
+		size_t count_node_keys() const
+		{
+			size_t count = 0;
+			for (const auto& track : animation_data->nodes)
+				count += track.nodes.size();
+			return count;
+		}
+
+		//	ノードのキー削減
+		void reduce_node_keys(bool selected_track_only)
+		{
+			//	選択中のキーの時刻をトラックごとに集める
+			std::vector<std::vector<float>> keep_times(animation_data->nodes.size());
+			if (reduce_keep_selected_keys)
+			{
+				for (const auto& key : selected)
+				{
+					if (key.category != timeline_category::node)
+						continue;
+					const auto& track = animation_data->nodes[key.track_index];
+					keep_times[key.track_index].push_back(track.nodes[key.key_index].time);
+				}
+			}
+
+			for (size_t track_index = 0; track_index < animation_data->nodes.size(); ++track_index)
+			{
+				if (selected_track_only && track_index != selected_node_index)
+					continue;
+				animation::reduce_keys(animation_data->nodes[track_index].nodes, keep_times[track_index], reduce_tolerances);
+			}
+			clear_selection();
 		}
 
 		void render_event_timeline(std::shared_ptr<editor_items::context>& context)
@@ -733,6 +803,11 @@ namespace
 		std::vector<selected_key> selected;
 		UINT selected_node_index = 0;
 		bool keyframe_move_pending = false;
+
+		//	キー削減の設定
+		animation::reduce_tolerance reduce_tolerances;
+		bool reduce_selected_track_only = false;
+		bool reduce_keep_selected_keys = true;
 	};
 }
 

@@ -168,4 +168,15 @@ namespace animation
 		bool inner_compute_animation(animation::node& out, size_t node_index, float time) const;
 		bool inner_compute_animation(animation::morph& out, size_t node_index, float time) const;
 	};
+
+	//	キー削減の許容誤差情報
+	struct reduce_tolerance
+	{
+		float translation = 0.0001f;	//	移動量の誤差
+		float rotation = 0.01f;			//	回転の誤差
+		float scale = 0.0001f;			//	拡縮の誤差
+	};
+
+	//	キー削減
+	void reduce_keys(std::vector<animation::node>& keys, const std::vector<float>& keep_times, const reduce_tolerance& tolerance);
 }	//	namespace animation

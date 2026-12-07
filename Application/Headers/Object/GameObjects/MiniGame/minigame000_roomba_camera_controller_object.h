@@ -27,7 +27,7 @@ namespace minigame000
 		void set_camera(const std::shared_ptr<camera_object>& value) { camera = value; }
 		const std::shared_ptr<camera_object>& get_camera_object() const { return camera; }
 
-		//	’Ç]‘ÎÛİ’è(’‹“_‚ğ‘ÎÛ‚ÌˆÊ’u‚É‡‚í‚¹‚é)
+		//	’Ç]‘ÎÛİ’è
 		void set_target(const std::shared_ptr<roomba_object>& value);
 		const std::shared_ptr<roomba_object>& get_target() const { return target; }
 

@@ -11,7 +11,7 @@ public:
 	const model_resource_ptr& get_resource() const;
 
 	//	アニメーションリスト取得
-	const std::vector<animation::data>& get_clips() const override;
+	animation::clip_list_ptr get_clips() const override;
 
 public:
 	explicit model_animation_target(model_resource_ptr resource);

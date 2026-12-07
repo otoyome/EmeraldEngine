@@ -16,7 +16,7 @@ namespace animation
 
 	public:
 		//	クリップ一覧
-		virtual const std::vector<animation::data>& get_clips() const = 0;
+		virtual animation::clip_list_ptr get_clips() const = 0;
 
 		//	ノードの初期姿勢
 		const std::vector<animation::node>& get_rest_pose() const { return rest_pose; }

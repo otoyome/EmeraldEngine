@@ -35,7 +35,6 @@
 #include "Core/container_utility.h"
 #include "Math/math_all.h"
 #include "Math/math_serialize.h"
-#include "Math/math_all.h"
 #include "system/singleton.h"
 #include "system/simple_helper.h"
 #include "system/engine_asset_path.h"

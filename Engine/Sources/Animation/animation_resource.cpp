@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 #include "Animation/animation_resource.h"
 #include "Graphics/Core/graphics_utility.h"
@@ -434,6 +435,121 @@ bool animation::data::call_events(math::float2 time_range, std::function<void(co
 		function(event);
 	}
 	return true;
+}
+
+namespace
+{
+	//	キー削減で残す時刻と一致とみなす誤差
+	constexpr float keep_time_epsilon = 0.0001f;
+
+	//	許容誤差で正規化
+	float normalize_reduce_error(float error, float tolerance)
+	{
+		if (tolerance > 0.0f)
+			return error / tolerance;
+		return (error > 0.0f) ? (std::numeric_limits<float>::max)() : 0.0f;
+	}
+
+	//	誤差算出
+	float compute_reduce_error(const animation::node& begin, const animation::node& end, const animation::node& target, const animation::reduce_tolerance& tolerance)
+	{
+		//	補間率算出
+		const float duration = end.time - begin.time;
+		const float value = (duration > 0.0f) ? (target.time - begin.time) / duration : 0.0f;
+
+		//	姿勢算出
+		const math::vector3f scale = math::lerp(math::vector3f(begin.scale), math::vector3f(end.scale), value);
+		const math::quaternionf rotation = math::slerp(math::quaternionf(begin.rotation), math::quaternionf(end.rotation), value);
+		const math::vector3f translation = math::lerp(math::vector3f(begin.translation), math::vector3f(end.translation), value);
+
+		//	差分算出
+		const float scale_error = (scale - math::vector3f(target.scale)).length();
+		const float translation_error = (translation - math::vector3f(target.translation)).length();
+		const float dot = std::fabs(rotation.dot(math::quaternionf(target.rotation)));
+		const float rotation_error = math::angle::to_degree(2.0f * std::acos((std::min)(dot, 1.0f)));
+
+		//	1 以下なら許容範囲内、1 を超えたら範囲外
+		return std::max({ normalize_reduce_error(scale_error, tolerance.scale),
+						  normalize_reduce_error(rotation_error, tolerance.rotation),
+						  normalize_reduce_error(translation_error, tolerance.translation) });
+	}
+}
+
+void animation::reduce_keys(std::vector<animation::node>& keys, const std::vector<float>& keep_times, const reduce_tolerance& tolerance)
+{
+	//	Ramer-Douglas-Peucker方式キー削減
+	if (keys.size() <= 1)
+		return;
+
+	//	一応時間ソート
+	std::stable_sort(keys.begin(), keys.end(),
+		[](const animation::node& left, const animation::node& right) { return left.time < right.time; });
+
+	//	keep_times に一致するキーは必ず残す
+	std::vector<bool> forces(keys.size(), false);
+	for (float keep_time : keep_times)
+	{
+		auto it = std::lower_bound(keys.begin(), keys.end(), keep_time - keep_time_epsilon,
+			[](const animation::node& key, float time) { return key.time < time; });
+		for (; it != keys.end() && it->time <= keep_time + keep_time_epsilon; ++it)
+			forces[static_cast<size_t>(std::distance(keys.begin(), it))] = true;
+	}
+
+	//	両端も残す
+	std::vector<bool> keeps = forces;
+	keeps.front() = true;
+	keeps.back() = true;
+
+	//	残すキーで区切った区間ごとに、誤差が最大のキーを残して分割していく
+	std::vector<std::pair<size_t, size_t>> segments;
+	size_t segment_begin = 0;
+	for (size_t index = 1; index < keys.size(); ++index)
+	{
+		if (!keeps[index])
+			continue;
+		segments.emplace_back(segment_begin, index);
+		segment_begin = index;
+	}
+	while (!segments.empty())
+	{
+		const auto [begin_index, end_index] = segments.back();
+		segments.pop_back();
+
+		float max_error = 1.0f;
+		size_t split_index = end_index;
+		for (size_t index = begin_index + 1; index < end_index; ++index)
+		{
+			//	誤差が大きければ分割
+			const float error = compute_reduce_error(keys[begin_index], keys[end_index], keys[index], tolerance);
+			if (error > max_error)
+			{
+				max_error = error;
+				split_index = index;
+			}
+		}
+		if (split_index == end_index)
+			continue;
+
+		keeps[split_index] = true;
+		segments.emplace_back(begin_index, split_index);
+		segments.emplace_back(split_index, end_index);
+	}
+
+	std::vector<animation::node> reduced;
+	for (size_t index = 0; index < keys.size(); ++index)
+	{
+		if (keeps[index])
+			reduced.push_back(keys[index]);
+	}
+
+	//	動かないトラックは先頭キーのみにする
+	if (reduced.size() == 2 && !forces.back() &&
+		compute_reduce_error(reduced.front(), reduced.front(), reduced.back(), tolerance) <= 1.0f)
+	{
+		reduced.pop_back();
+	}
+
+	keys = std::move(reduced);
 }
 
 animation_resource::animation_resource()

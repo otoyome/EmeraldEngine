@@ -5,10 +5,9 @@ const model_resource_ptr& model_animation_target::get_resource() const
 	return resource;
 }
 
-const std::vector<animation::data>& model_animation_target::get_clips() const
+animation::clip_list_ptr model_animation_target::get_clips() const
 {
-	static const std::vector<animation::data> empty;
-	return resource ? resource->get_animations() : empty;
+	return resource ? resource->get_clips() : animation::clip_list_ptr();
 }
 
 model_animation_target::model_animation_target(model_resource_ptr resource)

@@ -101,8 +101,8 @@ namespace animator
 		//	アニメーターリソース取得
 		const animator_resource_ptr& get_animator_resource() const { return source; }
 
-		//	クリップ取得
-		const animation::data* get_clip(size_t index) const;
+		//	アニメーションクリップ取得
+		const animation::clip* get_clip(size_t index) const;
 
 	public:
 		explicit instance(animation::target_ptr target);
@@ -131,6 +131,7 @@ namespace animator
 
 	private:
 		animation::target_ptr target;							//	アニメーション対象
+		animation::clip_list_ptr clips;							//	実行用アニメーションクリップ
 		animator_resource_ptr source;							//	アニメーターリソース
 		std::unordered_map<core::hash_key, size_t> clip_lookup;	//	クリップ名参照テーブル
 		std::vector<std::vector<size_t>> morph_slots;			//	モーフトラック番号

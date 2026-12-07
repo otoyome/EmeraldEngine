@@ -23,34 +23,6 @@ namespace animator
 
 }	//	namespace animator
 
-namespace
-{
-	//	イベント時間を正規化時間に算出
-	double compute_event_phase(const animation::data& clip, float event_time)
-	{
-		if (clip.end_time <= 0.0f)
-			return 0.0;
-
-		//	線形
-		const float target = event_time / clip.end_time;
-		if (clip.time_curve.type == animation::interpolation::types::none)
-			return target;
-
-		//	アニメーションカーブがある場合は逆算
-		//	@remainder	逆進行の処理は無くすべきかもしれん
-		float low = 0.0f, high = 1.0f;
-		for (int count = 0; count < 24; ++count)
-		{
-			const float middle = (low + high) * 0.5f;
-			if (clip.time_curve.calculate_time(middle) < target)
-				low = middle;
-			else
-				high = middle;
-		}
-		return high;
-	}
-}
-
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 animator::event_listener::event_listener(std::weak_ptr<event_table> table, core::hash_key name, std::uint64_t id)
 : table(std::move(table))
@@ -136,13 +108,13 @@ state_graph::seconds animator::animation_state_node::compute_length_seconds(cons
 	if (get_blend_tree())
 		return state_graph::state_node::compute_length_seconds(state);
 
-	const animation::data* clip_data = owner.get_clip(clip);
+	const animation::clip* clip_data = owner.get_clip(clip);
 	return { clip_data ? clip_data->end_time : 0.0f };
 }
 
 state_graph::seconds animator::animation_state_node::compute_child_length_seconds(std::string_view child_name) const
 {
-	const animation::data* clip_data = owner.get_clip(owner.find_clip(child_name));
+	const animation::clip* clip_data = owner.get_clip(owner.find_clip(child_name));
 	return { clip_data ? clip_data->end_time : 0.0f };
 }
 
@@ -154,6 +126,11 @@ animator::instance::instance(animation::target_ptr target)
 	if (!this->target)
 		return;
 
+	//	実行用アニメーションクリップ取得
+	clips = this->target->get_clips();
+	if (!clips)
+		return;
+
 	//	モーフ名の検索用参照テーブル構築
 	const std::vector<std::string>& morph_names = this->target->get_morph_names();
 	std::unordered_map<core::hash_key, size_t> morph_lookup;
@@ -161,16 +138,17 @@ animator::instance::instance(animation::target_ptr target)
 	for (size_t index = 0; index < morph_names.size(); ++index)
 		morph_lookup.emplace(core::generate_hash(morph_names[index]), index);
 
-	const std::vector<animation::data>& clips = this->target->get_clips();
-	morph_slots.resize(clips.size());
-	clip_events.resize(clips.size());
-	for (size_t index = 0; index < clips.size(); ++index)
+	morph_slots.resize(clips->size());
+	clip_events.resize(clips->size());
+	for (size_t index = 0; index < clips->size(); ++index)
 	{
+		const animation::clip& clip = (*clips)[index];
+
 		//	クリップ名の検索表
-		clip_lookup.emplace(core::generate_hash(clips[index].name), index);
+		clip_lookup.emplace(core::generate_hash(clip.name), index);
 
 		//	モーフトラックはクリップごとに持っているモーフが違うので、名前で出力先を決めておく
-		const std::vector<animation::morph_data>& morph_tracks = clips[index].morphs;
+		const std::vector<animation::morph_data>& morph_tracks = clip.morphs;
 		std::vector<size_t>& slots = morph_slots[index];
 		slots.resize(morph_tracks.size(), animation::target::invalid_index);
 		for (size_t track = 0; track < morph_tracks.size(); ++track)
@@ -182,11 +160,13 @@ animator::instance::instance(animation::target_ptr target)
 
 		//	イベントは正規化位置に直しておく
 		std::vector<event_entry>& entries = clip_events[index];
-		for (const animation::event& event : clips[index].events)
+		for (const animation::event& event : clip.events)
 		{
 			if (event.function_name.empty())
 				continue;
-			entries.push_back({ core::generate_hash(event.function_name), compute_event_phase(clips[index], event.time), &event });
+
+			const double phase = clip.end_time > 0.0f ? static_cast<double>(event.time) / clip.end_time : 0.0;
+			entries.push_back({ core::generate_hash(event.function_name), phase, &event });
 		}
 	}
 }
@@ -296,11 +276,12 @@ animator::event_listener animator::instance::listen_event(std::string_view funct
 	return event_listener(event_handlers, key, entry->id);
 }
 
-const animation::data* animator::instance::get_clip(size_t index) const
+const animation::clip* animator::instance::get_clip(size_t index) const
 {
-	if (!target || index >= target->get_clips().size())
+	if (!clips || index >= clips->size())
 		return nullptr;
-	return &target->get_clips()[index];
+
+	return &(*clips)[index];
 }
 
 std::shared_ptr<state_graph::state_node> animator::instance::create_state_node(state_graph::data::id state_index, const state_graph::data::state& source)
@@ -365,7 +346,7 @@ void animator::instance::on_state_advanced(const state_graph::layer& source_laye
 
 void animator::instance::accumulate(size_t clip_index, float weight, double normalized, const animation_state_node& state) const
 {
-	const animation::data* clip = get_clip(clip_index);
+	const animation::clip* clip = get_clip(clip_index);
 	if (!clip || weight <= 0.0f)
 		return;
 
