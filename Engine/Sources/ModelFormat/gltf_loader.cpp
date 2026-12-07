@@ -1731,6 +1731,15 @@ void gltf_loader::load_meshes(std::vector<mesh_data>& meshes, const std::vector<
 						transforms[index] = math::matrixf(node.offset_matrix) * wm;
 					}
 
+					//	スキンメッシュの位置はモデル空間になるので、メッシュノードの空間へ戻す行列
+					math::matrixf inverse_mesh_node_transform;
+					if (!joints.empty())
+					{
+						math::matrixf mesh_node_transform = calculate_transform_matrix(nodes[mesh.node_index]);
+						calculate_global_matrix(mesh_node_transform, nodes[mesh.node_index].parent_node_index);
+						inverse_mesh_node_transform = mesh_node_transform.inverted();
+					}
+
 					for (UINT index = 0; index < positions->second.count(); ++index)
 					{
 						math::float3 pos = ptr[index];
@@ -1745,7 +1754,8 @@ void gltf_loader::load_meshes(std::vector<mesh_data>& meshes, const std::vector<
 								m += transforms[joints[joint_index][index].w] * weights[joint_index][index].w;
 							}
 							math::vector3f p(pos);
-							pos = (math::vector3f::transform_coord(p, m)).to_float3();
+							//	メッシュノード空間へ戻す
+							pos = (math::vector3f::transform_coord(p, m * inverse_mesh_node_transform)).to_float3();
 						}
 						mesh.bounds_min.x = std::min(pos.x, mesh.bounds_min.x);
 						mesh.bounds_min.y = std::min(pos.y, mesh.bounds_min.y);
