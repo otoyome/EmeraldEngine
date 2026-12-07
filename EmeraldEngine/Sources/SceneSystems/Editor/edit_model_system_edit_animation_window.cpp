@@ -101,7 +101,8 @@ void edit_model_system::imgui_render_animation()
 					data.file_path = file_path;
 					//	リターゲッティング情報登録
 					auto it = retarget_data.profiles.find(std::string(resource->get_file_path()));
-					if (it != retarget_data.profiles.end())
+					//	空のプロファイルリストは参照しない
+					if (it != retarget_data.profiles.end() && !it->second.empty())
 					{
 						data.retarget_profile = it->second[selected_retarget_data_index];
 						data.retarget_resource = resource;
@@ -297,6 +298,11 @@ void edit_model_system::imgui_retarget_window()
 
 	std::string file_name = std::string(edit_model->get_model_instance()->get_resource()->get_file_path());
 	auto it = retarget_data.profiles.find(file_name);
+	//	プロファイルが無い場合は何も表示しない
+	if (it == retarget_data.profiles.end() || it->second.empty())
+		return;
+	//	範囲内に丸める
+	selected_retarget_data_index = std::min(selected_retarget_data_index, it->second.size() - 1);
 	//	選択リスト
 	{
 		int max_index = static_cast<int>(it->second.size());

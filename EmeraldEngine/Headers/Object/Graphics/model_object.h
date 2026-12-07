@@ -18,6 +18,8 @@ class model_object : public spatial_object
 	GAME_OBJECT_DECRLEAR(model_object, spatial_object)
 
 public:
+	static constexpr std::uint32_t serialize_version = 1;
+
 	using call_back_root_animation_translation = std::function<void(const math::float3&, float)>;
 	using call_back_root_animation_rotation = std::function<void(const math::float4&, float)>;
 
@@ -113,6 +115,12 @@ private:
 
 	void load_model(std::string_view file_path);
 	void change_model(std::string_view file_path);
+	void change_animator(std::string_view file_path);
+
+private:	//	シリアライズ
+	friend class game_object_serializer;
+	template<class Archive>
+	void serialize_fields(Archive& archive, std::uint32_t version);
 
 private:
 	model_instance_ptr model_instance;

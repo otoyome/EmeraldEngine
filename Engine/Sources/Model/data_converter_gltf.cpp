@@ -727,10 +727,15 @@ namespace
 			//	適応ロックフラグ
 			bool is_lock_scale = false, is_lock_rotation = false, is_lock_translation = false;
 			{
-				auto& bone_data = convert_data.retarget_profile.bone_map.find(dest_instance_node.name)->second;
-				is_lock_scale = bone_data.is_lock_scale;
-				is_lock_rotation = bone_data.is_lock_rotation;
-				is_lock_translation = bone_data.is_lock_translation;
+				//	ボーンマップに無いノードはロック無しとして扱う
+				auto bone_it = convert_data.retarget_profile.bone_map.find(dest_instance_node.name);
+				if (bone_it != convert_data.retarget_profile.bone_map.end())
+				{
+					auto& bone_data = bone_it->second;
+					is_lock_scale = bone_data.is_lock_scale;
+					is_lock_rotation = bone_data.is_lock_rotation;
+					is_lock_translation = bone_data.is_lock_translation;
+				}
 			}
 
 			//	フレーム数分処理

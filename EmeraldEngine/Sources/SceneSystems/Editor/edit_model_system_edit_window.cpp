@@ -910,6 +910,9 @@ void edit_model_system::on_model_setup()
 		retarget_data.profiles.insert(std::make_pair(file_path, vector));
 	}
 
+	//	モデルが切り替わったのでリターゲットプロファイルの選択を先頭に戻す
+	selected_retarget_data_index = 0;
+
 	//	最初はモデル全体が映るようにする
 	focus_camera_on_model();
 }

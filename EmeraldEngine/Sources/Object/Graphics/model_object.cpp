@@ -300,6 +300,19 @@ bool model_object::set_animator_resource(animator_resource_ptr source)
 	return true;
 }
 
+void model_object::change_animator(std::string_view file_path)
+{
+	if (file_path.empty())
+	{
+		animator_instance.reset();
+		return;
+	}
+
+	auto operation = resource_manager::instance()->load<animator_resource>(std::string(file_path));
+	if (operation && operation->is_succeeded())
+		set_animator_resource(operation->get_resource());
+}
+
 bool model_object::set_ik_behavior_datas(std::string_view name, const ik_data& data)
 {
 	if (!ik_solver)
@@ -771,6 +784,10 @@ void model_object::imgui_render_core()
 	if (asset_reference_field::imgui_combo("model", model_reference, resource::asset_types::model))
 		change_model(asset_registry::instance()->find_path(model_reference));
 
+	resource::asset_reference<animator_resource> animator_reference = resource::asset_reference<animator_resource>::from(get_animator_resource());
+	if (asset_reference_field::imgui_combo("animator", animator_reference, resource::asset_types::animator))
+		change_animator(animator_reference.is_empty() ? std::string() : asset_registry::instance()->find_path(animator_reference));
+
 	if (!model_instance)
 		return;
 
@@ -924,38 +941,21 @@ void model_object::change_model(std::string_view file_path)
 	applied_spatial_version = UINT32_MAX;
 }
 
-void model_object::serialize(cereal::JSONOutputArchive& archive) const
+template<class Archive>
+void model_object::serialize_fields(Archive& archive, std::uint32_t version)
 {
-	base::serialize(archive);
-
-	const model_resource_ptr resource = model_instance ? model_instance->get_resource() : nullptr;
-	const resource::asset_reference<model_resource> reference = resource::asset_reference<model_resource>::from(resource);
-	game_object_serializer::save_asset_reference(archive, "model", reference.uuid);
+	const model_resource_ptr current = model_instance ? model_instance->get_resource() : nullptr;
+	core::uuid model_reference = resource::asset_reference<model_resource>::from(current).uuid;
+	const core::uuid before_model = model_reference;
+	game_object_serializer::serialize_asset_reference(archive, "model", model_reference);
+	if (model_reference != before_model)
+		change_model(model_reference.is_empty() ? std::string() : game_object_serializer::resolve_asset_path(model_reference));
 
 	bool color_render = model_instance && model_instance->is_flag(model_instance::flags::color_render);
 	bool shadow_caster = model_instance && model_instance->is_flag(model_instance::flags::shadow_caster);
 	bool culling = model_instance && model_instance->is_flag(model_instance::flags::culling);
 	bool self_shadow_off = model_instance && model_instance->is_flag(model_instance::flags::self_shadow_off);
 	bool use_capsule_shadow = model_instance && model_instance->is_flag(model_instance::flags::use_capsule_shadow);
-	archive(CEREAL_NVP(color_render),
-		CEREAL_NVP(shadow_caster),
-		CEREAL_NVP(culling),
-		CEREAL_NVP(self_shadow_off),
-		CEREAL_NVP(use_capsule_shadow));
-}
-
-void model_object::deserialize(cereal::JSONInputArchive& archive)
-{
-	base::deserialize(archive);
-
-	const core::uuid uuid = game_object_serializer::load_asset_reference(archive, "model");
-	change_model(uuid.is_empty() ? std::string() : game_object_serializer::resolve_asset_path(uuid));
-
-	bool color_render = false;
-	bool shadow_caster = false;
-	bool culling = false;
-	bool self_shadow_off = false;
-	bool use_capsule_shadow = false;
 	archive(CEREAL_NVP(color_render),
 		CEREAL_NVP(shadow_caster),
 		CEREAL_NVP(culling),
@@ -970,4 +970,33 @@ void model_object::deserialize(cereal::JSONInputArchive& archive)
 		model_instance->set_flag(model_instance::flags::self_shadow_off, self_shadow_off);
 		model_instance->set_flag(model_instance::flags::use_capsule_shadow, use_capsule_shadow);
 	}
+
+	switch (version)
+	{
+		case 0:
+		{
+			break;
+		}
+		case 1:
+		{
+			core::uuid animator_reference = resource::asset_reference<animator_resource>::from(get_animator_resource()).uuid;
+			const core::uuid before_animator = animator_reference;
+			game_object_serializer::serialize_asset_reference(archive, "animator", animator_reference);
+			if (animator_reference != before_animator)
+				change_animator(animator_reference.is_empty() ? std::string() : game_object_serializer::resolve_asset_path(animator_reference));
+			break;
+		}
+	}
+}
+
+void model_object::serialize(cereal::JSONOutputArchive& archive) const
+{
+	base::serialize(archive);
+	game_object_serializer::save_fields(archive, "model_object", *this);
+}
+
+void model_object::deserialize(cereal::JSONInputArchive& archive)
+{
+	base::deserialize(archive);
+	game_object_serializer::load_fields(archive, "model_object", *this);
 }
