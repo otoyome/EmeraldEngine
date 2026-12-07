@@ -37,6 +37,7 @@ namespace animation
 		bool compute_animation(std::vector<animation::node>& outs, float time) const;
 		bool compute_animation(animation::node& out, size_t node_index, float time) const;
 		bool compute_animation(std::vector<animation::morph>& outs, float time) const;
+		bool compute_animation(animation::camera_spherical& out, float time) const;
 	};
 
 	using clip_list = std::vector<clip>;
@@ -69,5 +70,6 @@ namespace animation
 	//	アニメーションクリップサンプリング
 	bool sample_track(const std::vector<animation::node>& keys, float time, animation::node& out);
 	bool sample_track(const std::vector<animation::morph>& keys, float time, animation::morph& out);
+	bool sample_track(const std::vector<animation::camera_spherical>& keys, float time, animation::camera_spherical& out);
 
 }	//	namespace animation

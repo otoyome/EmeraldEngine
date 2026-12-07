@@ -1,6 +1,5 @@
 #pragma once
 
-#include <functional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -149,24 +148,8 @@ namespace animation
 		std::unordered_map<std::string, std::vector<variable>> variables;
 		std::vector<morph_data> morphs;
 
-		float calculate_time(float time) const;
-		bool compute_animation(std::vector<animation::node>& outs, float time) const;
-		bool compute_animation(animation::node& out, size_t node_index, float time) const;
-		bool compute_animation(animation::camera_spherical& out, float time) const;
-		bool compute_animation(std::vector<animation::morph>& out, float time) const;
-
-		using variable_function = std::function<void(float, std::string_view, const animation::variable&, const animation::variable&)>;
-		bool compute_animation(float time, std::string_view identifier, variable_function function) const;
-		bool compute_animation(float time, variable_function function) const;
-
-		bool call_events(math::float2 time_range, std::function<void(const event& event)> function) const;
-
 		template<class Archive>
 		void serialize(Archive& archive, int version);
-
-	private:
-		bool inner_compute_animation(animation::node& out, size_t node_index, float time) const;
-		bool inner_compute_animation(animation::morph& out, size_t node_index, float time) const;
 	};
 
 	//	ÉLÅ[çÌå∏ÇÃãñóeåÎç∑èÓïÒ

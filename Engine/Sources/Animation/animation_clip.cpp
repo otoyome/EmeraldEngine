@@ -162,6 +162,38 @@ bool animation::sample_track(const std::vector<animation::morph>& keys, float ti
 	return true;
 }
 
+bool animation::sample_track(const std::vector<animation::camera_spherical>& keys, float time, animation::camera_spherical& out)
+{
+	if (keys.empty())
+		return false;
+
+	const auto next = std::upper_bound(keys.begin(), keys.end(), time, [](float value, const animation::camera_spherical& key) { return value < key.time; });
+	if (next == keys.begin())
+		return true;
+
+	const animation::camera_spherical& previous = *(next - 1);
+	if (next == keys.end())
+	{
+		out.distance = previous.distance;
+		out.view_angle = previous.view_angle;
+		out.is_parth = previous.is_parth;
+		out.focus = previous.focus;
+		out.rotation = previous.rotation;
+		return true;
+	}
+
+	const float value = (time - previous.time) / (next->time - previous.time);
+	out.distance = math::lerp(previous.distance, next->distance, value);
+	out.view_angle = math::lerp(previous.view_angle, next->view_angle, value);
+	out.is_parth = previous.is_parth;
+	out.focus = math::lerp(math::vector3f(previous.focus), math::vector3f(next->focus), value).to_float3();
+
+	const math::quaternionf rotation1 = math::rotatorf(math::vector3f(previous.rotation)).to_quaternion();
+	const math::quaternionf rotation2 = math::rotatorf(math::vector3f(next->rotation)).to_quaternion();
+	out.rotation = math::rotatorf(math::slerp(rotation1, rotation2, value)).to_vector3().to_float3();
+	return true;
+}
+
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 animation::clip::clip(const data& source, float sampling_rate)
 : name(source.name)
@@ -251,6 +283,11 @@ bool animation::clip::compute_animation(std::vector<animation::morph>& outs, flo
 	for (size_t morph_index = 0; morph_index < morphs.size(); ++morph_index)
 		sample_track(morphs[morph_index].morphs, time, outs[morph_index]);
 	return true;
+}
+
+bool animation::clip::compute_animation(animation::camera_spherical& out, float time) const
+{
+	return sample_track(camera_sphericals, time, out);
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
