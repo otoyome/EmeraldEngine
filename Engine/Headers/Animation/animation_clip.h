@@ -56,13 +56,15 @@ namespace animation
 
 		void invalidate();
 
+		void rebuild(const std::vector<data>& sources);
+
 	private:
 		mutable std::mutex mutex;
-		mutable std::weak_ptr<const clip_list> cached;
+		mutable std::weak_ptr<clip_list> cached;
 	};
 
 	//	アニメーション情報からクリップリスト生成
-	clip_list_ptr build_clips(const std::vector<data>& sources, float sampling_rate = system_units::convert_fps_to_sec(1.0f));
+	std::shared_ptr<clip_list> build_clips(const std::vector<data>& sources, float sampling_rate = system_units::convert_fps_to_sec(1.0f));
 
 	//	アニメーションクリップサンプリング
 	bool sample_track(const std::vector<animation::node>& keys, float time, animation::node& out);

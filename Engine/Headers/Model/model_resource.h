@@ -210,6 +210,7 @@ public:
 #if defined(USE_IMGUI)
 	//	ƒNƒŠƒbƒvÄ¶¬
 	inline void invalidate_clips() { clips.invalidate(); }
+	inline void rebuild_clips() { clips.rebuild(animations); }
 #endif	//	defined(USE_IMGUI)
 
 public:

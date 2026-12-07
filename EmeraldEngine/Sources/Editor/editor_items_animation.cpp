@@ -19,6 +19,19 @@ namespace
 		return *static_cast<editor_type*>(holder.get());
 	}
 
+	//	時間カーブが同じか?
+	bool equal_curve(const animation::interpolation& left, const animation::interpolation& right)
+	{
+		if (left.type != right.type || left.datas.size() != right.datas.size())
+			return false;
+		for (size_t index = 0; index < left.datas.size(); ++index)
+		{
+			if (left.datas[index].x != right.datas[index].x || left.datas[index].y != right.datas[index].y)
+				return false;
+		}
+		return true;
+	}
+
 	//	アニメーション時間補間カーブの編集
 	class animation_interpolation_editor final
 		: public ImCurveEdit::Delegate
@@ -39,12 +52,20 @@ namespace
 			reload_points();
 		}
 
+		bool consume_changed()
+		{
+			const bool result = changed;
+			changed = false;
+			return result;
+		}
+
 		void render(std::shared_ptr<editor_items::context>& context) override
 		{
 			if (animation_data == nullptr)
 				return;
 
 			auto& curve = animation_data->time_curve;
+			const animation::interpolation before = curve;
 
 			//	ズームには対応しない
 			range_min = ImVec2(0.0f, 0.0f);
@@ -76,6 +97,9 @@ namespace
 
 			//	Edit / Reset / クランプで datas 側が変化しているのでキャッシュを追従させる
 			reload_points();
+
+			if (!equal_curve(before, curve))
+				changed = true;
 
 			static core::cache_string animation_time = "    アニメーション時間";
 			ImGui::Text(animation_time.c_str());
@@ -172,6 +196,7 @@ namespace
 		std::vector<ImVec2> point_cache;
 		ImVec2 range_min = ImVec2(0.0f, 0.0f);
 		ImVec2 range_max = ImVec2(0.0f, 1.0f);
+		bool changed = false;
 	};
 
 //	アニメーションタイムライン編集
@@ -218,6 +243,13 @@ namespace
 			sequencer_rect_valid = false;
 			clear_selection();
 			clear_active_timeline();
+		}
+
+		bool consume_changed()
+		{
+			const bool result = changed;
+			changed = false;
+			return result;
 		}
 
 		void render(std::shared_ptr<editor_items::context>& context) override
@@ -322,6 +354,7 @@ namespace
 				{
 					animation_data->end_time = calculate_second(end_frame);
 					cached_end_time = animation_data->end_time;
+					changed = true;
 				}
 
 				//	キーフレームのドラッグ移動が終わったら時間順に並べ直す
@@ -377,6 +410,7 @@ namespace
 
 			time = std::max(calculate_second(frame_after), 0.0f);
 			keyframe_move_pending = true;
+			changed = true;
 		}
 
 		//	track 内に frame と同じフレームのキーが既にあるか
@@ -408,6 +442,9 @@ namespace
 		{
 			if (animation_data == nullptr)
 				return;
+
+			//	並べ替えはキーの追加・削除・移動の後に呼ばれるので、ここで変更扱いにする
+			changed = true;
 
 			std::sort(animation_data->events.begin(), animation_data->events.end(),
 				[](const animation::event& l, const animation::event& r) { return l.time < r.time; });
@@ -482,7 +519,8 @@ namespace
 		void render_compact_toolbar()
 		{
 			ImGui::SetNextItemWidth(100.0f);
-			ImGui::DragFloat("end time", &animation_data->end_time, system_units::convert_fps_to_sec(1.0f), system_units::convert_fps_to_sec(1.0f), FLT_MAX);
+			if (ImGui::DragFloat("end time", &animation_data->end_time, system_units::convert_fps_to_sec(1.0f), system_units::convert_fps_to_sec(1.0f), FLT_MAX))
+				changed = true;
 			ImGui::SameLine();
 			render_fps_controls();
 			ImGui::SameLine();
@@ -603,6 +641,7 @@ namespace
 				animation::reduce_keys(animation_data->nodes[track_index].nodes, keep_times[track_index], reduce_tolerances);
 			}
 			clear_selection();
+			changed = true;
 		}
 
 		void render_event_timeline(std::shared_ptr<editor_items::context>& context)
@@ -701,27 +740,31 @@ namespace
 
 		void edit_node_inspector(animation::node& node)
 		{
-			ImGui::DragFloat("time", &node.time, 1.0f / fps, 0.0f, 0.0f, "%.6f");
-			ImGui::DragFloat3("scale", &node.scale.x, 0.01f);
+			changed |= ImGui::DragFloat("time", &node.time, 1.0f / fps, 0.0f, 0.0f, "%.6f");
+			changed |= ImGui::DragFloat3("scale", &node.scale.x, 0.01f);
 
+			//	触った時だけ書き戻す
 			math::rotatorf rotator(math::quaternionf(node.rotation));
-			ImGui::DragFloat3("rotation", &rotator.x, 0.01f);
-			node.rotation = rotator.to_quaternion().to_float4();
+			if (ImGui::DragFloat3("rotation", &rotator.x, 0.01f))
+			{
+				node.rotation = rotator.to_quaternion().to_float4();
+				changed = true;
+			}
 
-			ImGui::DragFloat3("translation", &node.translation.x, 0.01f);
+			changed |= ImGui::DragFloat3("translation", &node.translation.x, 0.01f);
 		}
 
 		void edit_event_inspector(animation::event& event)
 		{
-			ImGui::DragFloat("time", &event.time, 1.0f / fps, 0.0f, 0.0f, "%.6f");
-			ImGui::InputTextUtf8("Function Name", event.function_name);
+			changed |= ImGui::DragFloat("time", &event.time, 1.0f / fps, 0.0f, 0.0f, "%.6f");
+			changed |= ImGui::InputTextUtf8("Function Name", event.function_name);
 
-			ImGui::Combo<animation::event::variable_type>("variable_type", event.type);
+			changed |= ImGui::Combo<animation::event::variable_type>("variable_type", event.type);
 			switch (event.type)
 			{
 				case animation::event::variable_type::String:
 				{
-					ImGui::InputTextUtf8("Value", event.variable);
+					changed |= ImGui::InputTextUtf8("Value", event.variable);
 					break;
 				}
 				case animation::event::variable_type::Float:
@@ -729,7 +772,10 @@ namespace
 					float value = 0.0f;
 					event.get_variable<float>(value);
 					if (ImGui::DragFloat("Value", &value))
+					{
 						event.set_variable<float>(value);
+						changed = true;
+					}
 					break;
 				}
 				case animation::event::variable_type::Int:
@@ -737,7 +783,10 @@ namespace
 					int value = 0;
 					event.get_variable<int>(value);
 					if (ImGui::DragInt("Value", &value))
+					{
 						event.set_variable<int>(value);
+						changed = true;
+					}
 					break;
 				}
 				case animation::event::variable_type::None:
@@ -808,20 +857,24 @@ namespace
 		animation::reduce_tolerance reduce_tolerances;
 		bool reduce_selected_track_only = false;
 		bool reduce_keep_selected_keys = true;
+
+		bool changed = false;
 	};
 }
 
 bool editor_items::edit_animation_data(std::shared_ptr<context>& context, animation::data& animation_data)
 {
+	bool changed = false;
+
 	//	名前編集
 	if (!context->flag_maps[context::EditAnimationHideName])
 	{
-		ImGui::InputTextUtf8("name", animation_data.name);
+		changed |= ImGui::InputTextUtf8("name", animation_data.name);
 	}
 
 	//	終端時間
 	{
-		ImGui::DragFloat("end time", &animation_data.end_time, system_units::convert_fps_to_sec(1.0f), system_units::convert_fps_to_sec(1.0f), FLT_MAX);
+		changed |= ImGui::DragFloat("end time", &animation_data.end_time, system_units::convert_fps_to_sec(1.0f), system_units::convert_fps_to_sec(1.0f), FLT_MAX);
 	}
 
 	//	ルートモーション関係
@@ -829,14 +882,14 @@ bool editor_items::edit_animation_data(std::shared_ptr<context>& context, animat
 	{
 		ImGui::Text("root_motion");
 		ImGui::SameLine();
-		ImGui::Checkbox("xz", &animation_data.root_motion_xz);
+		changed |= ImGui::Checkbox("xz", &animation_data.root_motion_xz);
 		ImGui::SameLine();
-		ImGui::Checkbox("y", &animation_data.root_motion_y);
+		changed |= ImGui::Checkbox("y", &animation_data.root_motion_y);
 		ImGui::SameLine();
-		ImGui::Checkbox("rotation", &animation_data.root_rotation);
+		changed |= ImGui::Checkbox("rotation", &animation_data.root_rotation);
 		if (animation_data.root_motion_xz || animation_data.root_motion_y || animation_data.root_rotation)
 		{
-			ImGui::InputTextUtf8("root_motion_node_name", animation_data.root_motion_node_name);
+			changed |= ImGui::InputTextUtf8("root_motion_node_name", animation_data.root_motion_node_name);
 		}
 		ImGui::Separator();
 	}
@@ -844,11 +897,11 @@ bool editor_items::edit_animation_data(std::shared_ptr<context>& context, animat
 	//	IK関係
 	if (!context->flag_maps[context::EditAnimationHideIK])
 	{
-		ImGui::Checkbox("foot_ik", &animation_data.foot_ik);
+		changed |= ImGui::Checkbox("foot_ik", &animation_data.foot_ik);
 		ImGui::SameLine();
-		ImGui::Checkbox("hand_ik", &animation_data.hand_ik);
+		changed |= ImGui::Checkbox("hand_ik", &animation_data.hand_ik);
 		ImGui::SameLine();
-		ImGui::Checkbox("aim_ik", &animation_data.aim_ik);
+		changed |= ImGui::Checkbox("aim_ik", &animation_data.aim_ik);
 		ImGui::Separator();
 	}
 
@@ -860,11 +913,12 @@ bool editor_items::edit_animation_data(std::shared_ptr<context>& context, animat
 			auto& editor = acquire_editor<animation_interpolation_editor>(context->interpolation_editor);
 			editor.set_data(&animation_data);
 			editor.render(context);
+			changed |= editor.consume_changed();
 
 			ImGui::TreePop();
 		}
 	}
-	return true;
+	return changed;
 }
 
 bool editor_items::edit_animation_data_timeline(std::shared_ptr<context>& context, animation::data& animation_data)
@@ -874,7 +928,7 @@ bool editor_items::edit_animation_data_timeline(std::shared_ptr<context>& contex
 	editor.set_data(&animation_data);
 	editor.render(context);
 
-	return true;
+	return editor.consume_changed();
 }
 
 bool editor_items::edit_animation_data_timeline_embedded(std::shared_ptr<context>& context, animation::data& animation_data)
@@ -884,13 +938,15 @@ bool editor_items::edit_animation_data_timeline_embedded(std::shared_ptr<context
 	editor.set_data(&animation_data);
 	editor.render_embedded(context);
 
-	return true;
+	return editor.consume_changed();
 }
 
-void editor_items::edit_animation_timeline_inspector(std::shared_ptr<context>& context)
+bool editor_items::edit_animation_timeline_inspector(std::shared_ptr<context>& context)
 {
 	auto& editor = acquire_editor<animation_timeline_editor>(context->timeline_editor);
 	editor.render_inspector_embedded(context);
+
+	return editor.consume_changed();
 }
 
 #endif	//	defined(USE_IMGUI)

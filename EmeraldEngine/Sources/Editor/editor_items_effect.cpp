@@ -469,7 +469,8 @@ bool editor_items::edit_effect_animation(std::shared_ptr<context>& context, effe
 	}
 
 	//	アニメーションタイムライン情報編集
-	editor_items::edit_animation_data_timeline_embedded(context, animation_data);
+	if (editor_items::edit_animation_data_timeline_embedded(context, animation_data))
+		edit_flag = true;
 	return edit_flag;
 }
 

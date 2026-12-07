@@ -45,8 +45,11 @@ private:
 	void redo();
 	void undo();
 
-	//	エフェクトを編集する UI が変更ありを返した時(作り直してから履歴に積む準備をする)
+	//	エフェクトを編集する UI が変更ありを返した時
 	void on_effect_edited();
+
+	//	アニメーションだけ編集した時 (再生位置を保つためインスタンスは作り直さない)
+	void on_effect_animation_edited();
 
 private:
 	std::shared_ptr<camera_object> main_camera;

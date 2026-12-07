@@ -220,7 +220,7 @@ public:	//	編集アイテム系
 	//	窓を作らず、今の領域にタイムラインを描く
 	static bool edit_animation_data_timeline_embedded(std::shared_ptr<context>& context, animation::data& animation_data);
 	//	窓を作らず、今の領域にタイムラインで選んだキーの詳細を描く
-	static void edit_animation_timeline_inspector(std::shared_ptr<context>& context);
+	static bool edit_animation_timeline_inspector(std::shared_ptr<context>& context);
 	static bool edit_ik(std::shared_ptr<context>& context, engine_context& engine, model_instance_ptr& model_instance, ik_resource_ptr& ik_resource);
 
 	//	エフェクト

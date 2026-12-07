@@ -254,7 +254,7 @@ bool animation::clip::compute_animation(std::vector<animation::morph>& outs, flo
 }
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
-animation::clip_list_ptr animation::build_clips(const std::vector<data>& sources, float sampling_rate)
+std::shared_ptr<animation::clip_list> animation::build_clips(const std::vector<data>& sources, float sampling_rate)
 {
 	std::shared_ptr<clip_list> clips = std::make_shared<clip_list>();
 	clips->reserve(sources.size());
@@ -273,7 +273,7 @@ animation::clip_cache& animation::clip_cache::operator=(const clip_cache&)
 animation::clip_list_ptr animation::clip_cache::acquire(const std::vector<data>& sources) const
 {
 	std::scoped_lock lock(mutex);
-	clip_list_ptr clips = cached.lock();
+	std::shared_ptr<clip_list> clips = cached.lock();
 	if (!clips)
 	{
 		//	ÉNÉäÉbÉvê∂ê¨
@@ -287,4 +287,14 @@ void animation::clip_cache::invalidate()
 {
 	std::scoped_lock lock(mutex);
 	cached.reset();
+}
+
+void animation::clip_cache::rebuild(const std::vector<data>& sources)
+{
+	std::scoped_lock lock(mutex);
+	std::shared_ptr<clip_list> clips = cached.lock();
+	if (!clips)
+		return;
+
+	*clips = std::move(*build_clips(sources));
 }

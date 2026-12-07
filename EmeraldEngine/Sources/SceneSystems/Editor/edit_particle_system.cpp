@@ -338,13 +338,16 @@ void edit_particle_system::imgui_render_panel(panel_regions region)
 				if (ImGui::BeginChild("##timeline", ImVec2(0.0f, 0.0f), ImGuiChildFlags_None, ImGuiWindowFlags_NoMove))
 				{
 					if (editor_items::edit_effect_animation(items_context, edit_instance))
-						on_effect_edited();
+						on_effect_animation_edited();
 				}
 				ImGui::EndChild();
 
 				ImGui::TableSetColumnIndex(1);
 				if (ImGui::BeginChild("##inspector", ImVec2(0.0f, 0.0f), ImGuiChildFlags_None, ImGuiWindowFlags_NoMove))
-					editor_items::edit_animation_timeline_inspector(items_context);
+				{
+					if (editor_items::edit_animation_timeline_inspector(items_context))
+						on_effect_animation_edited();
+				}
 				ImGui::EndChild();
 
 				ImGui::EndTable();
@@ -439,8 +442,21 @@ void edit_particle_system::rebuild_edit_instance()
 {
 	if (edit_instance)
 		get_context().get_effects().unregister_instance(edit_instance);
+
+	//	リビルド
+	if (edit_resource)
+		edit_resource->rebuild_clips();
+
 	edit_instance = std::make_shared<effect_instance>(edit_resource);
 	get_context().get_effects().register_instance(edit_instance);
+}
+
+void edit_particle_system::on_effect_animation_edited()
+{
+	//	リビルド
+	if (edit_resource)
+		edit_resource->rebuild_clips();
+	change_tracker.notify_changed();
 }
 
 void edit_particle_system::on_new()

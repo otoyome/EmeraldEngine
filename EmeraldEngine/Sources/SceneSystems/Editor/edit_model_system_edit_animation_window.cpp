@@ -133,6 +133,8 @@ void edit_model_system::imgui_render_animation()
 						animation_list.push_back(animation);
 					}
 				}
+				//	登録アニメーションをプレビューに反映
+				resource->rebuild_clips();
 			}
 		}
 		if (animation_id != 0)
@@ -176,13 +178,19 @@ void edit_model_system::imgui_render_animation()
 		auto& animation_datas = edit_model->get_model_instance()->get_resource()->get_animations_for_editor();
 
 		//	アニメーション情報編集
-		editor_items::edit_animation_data(items_context, animation_datas[current_animation_id]);
+		if (editor_items::edit_animation_data(items_context, animation_datas[current_animation_id]))
+		{
+			//	反映
+			edit_model->get_model_instance()->get_resource()->rebuild_clips();
+		}
 	}
 
 	if (is_delete)
 	{
 		auto& animation_datas = edit_model->get_model_instance()->get_resource()->get_animations_for_editor();
 		animation_datas.erase(animation_datas.begin() + current_animation_id);
+		//	反映
+		edit_model->get_model_instance()->get_resource()->rebuild_clips();
 		if (current_animation_id >= animation_names.size())
 			edit_model->play_animation(animation_names.size(), edit_model->get_animation_loop(), 0.0f);
 	}
@@ -223,14 +231,19 @@ void edit_model_system::imgui_render_animation_timeline()
 		//	アニメーションタイムライン情報編集
 		//	ドラッグで選ぶ時に窓が動かないようにする
 		ImGui::TableSetColumnIndex(0);
+		bool changed = false;
 		if (ImGui::BeginChild("##timeline", ImVec2(0.0f, 0.0f), ImGuiChildFlags_None, ImGuiWindowFlags_NoMove))
-			editor_items::edit_animation_data_timeline_embedded(items_context, animation_datas[current_animation_id]);
+			changed |= editor_items::edit_animation_data_timeline_embedded(items_context, animation_datas[current_animation_id]);
 		ImGui::EndChild();
 
 		ImGui::TableSetColumnIndex(1);
 		if (ImGui::BeginChild("##inspector", ImVec2(0.0f, 0.0f), ImGuiChildFlags_None, ImGuiWindowFlags_NoMove))
-			editor_items::edit_animation_timeline_inspector(items_context);
+			changed |= editor_items::edit_animation_timeline_inspector(items_context);
 		ImGui::EndChild();
+
+		//	プレビューに反映
+		if (changed)
+			edit_model->get_model_instance()->get_resource()->rebuild_clips();
 
 		ImGui::EndTable();
 	}
