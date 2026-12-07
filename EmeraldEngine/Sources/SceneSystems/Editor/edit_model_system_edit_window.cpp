@@ -959,7 +959,7 @@ void edit_model_system::focus_camera_on_model()
 	//	Œ´“_Œü‚«‚ÉŒ©‚é
 	const math::rotatorf rotation(0, math::constants<float>::pi, 0);
 	const math::vector3d front(rotation.front() * distance);
-	const math::vector3d position = math::vector3d(center) + front;
+	const math::vector3d position = math::vector3d(center) - front;
 	editor_camera->set_rotation(rotation);
 	editor_camera->set_position(position);
 
