@@ -450,8 +450,15 @@ void animator_editor_window::imgui_render_canvas()
 		}
 	}
 
+	//	実行中のインスタンスがあれば、再生中のステートを重ねて描く
+	const animator::instance_ptr debug = debug_target.lock();
+	const state_graph::layer* debug_layer = debug ? debug->get_layer(current_layer) : nullptr;
 	for (const view_node& node : nodes)
+	{
 		draw_node(draw_list, node, selection.kind == selection_kinds::node && selection.node == node.ref, node.ref == hovered_node);
+		if (debug_layer)
+			draw_node_debug(draw_list, node, *debug_layer);
+	}
 	draw_list->PopClipRect();
 
 	//	操作
@@ -834,6 +841,69 @@ const animator_editor_window::view_edge* animator_editor_window::find_selected_e
 			return &edge;
 	}
 	return nullptr;
+}
+
+bool animator_editor_window::machine_contains_state(id machine_index, const state_graph::layer& layer, const state_graph::state_node* state) const
+{
+	const state_graph::data& graph = editing.graph;
+	if (machine_index >= graph.machines.size())
+		return false;
+
+	const state_graph::data::machine& machine = graph.machines[machine_index];
+	for (id state_index : machine.states)
+	{
+		if (layer.get_state_node(state_index) == state)
+			return true;
+	}
+	for (id child : machine.machines)
+	{
+		if (machine_contains_state(child, layer, state))
+			return true;
+	}
+	return false;
+}
+
+bool animator_editor_window::node_contains_state(const node_ref& ref, const state_graph::layer& layer, const state_graph::state_node* state) const
+{
+	switch (ref.kind)
+	{
+		case node_kinds::state:		return layer.get_state_node(ref.index) == state;
+		case node_kinds::machine:	return machine_contains_state(ref.index, layer, state);
+		default:					return false;
+	}
+}
+
+void animator_editor_window::draw_node_debug(ImDrawList* draw_list, const view_node& node, const state_graph::layer& layer) const
+{
+	//	今のステートは緑、遷移先のステートは黄色で囲み、下に進捗バーを出す
+	const state_graph::active_state* current = layer.get_current_active_state();
+	const state_graph::active_state* next = layer.get_next_active_state();
+	const state_graph::active_state* found = nullptr;
+	ImU32 color = 0;
+	if (current && node_contains_state(node.ref, layer, current->node))
+	{
+		found = current;
+		color = IM_COL32(80, 220, 120, 255);
+	}
+	else if (next && node_contains_state(node.ref, layer, next->node))
+	{
+		found = next;
+		color = IM_COL32(240, 200, 60, 255);
+	}
+	if (!found)
+		return;
+
+	const ImVec2 minimum = world_to_screen(node.position);
+	const ImVec2 maximum = world_to_screen(add(node.position, node.size));
+	draw_list->AddRect(minimum, maximum, color, 4.0f * zoom, 0, 3.0f);
+
+	//	ループすると 1 を超えるので小数部分だけ出す
+	const double normalized = found->clock.get_normalized_time();
+	const float progress = static_cast<float>(normalized - std::floor(normalized));
+	const float bar_height = 4.0f * zoom;
+	const ImVec2 bar_min(minimum.x, maximum.y - bar_height);
+	draw_list->AddRectFilled(bar_min, maximum, IM_COL32(20, 20, 20, 200));
+	draw_list->AddRectFilled(bar_min, ImVec2(minimum.x + (maximum.x - minimum.x) * progress, maximum.y), color);
 }
 
 animator_editor_window::node_ref animator_editor_window::hit_test_node(const ImVec2& screen_position) const

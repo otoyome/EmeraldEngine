@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <mutex>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
@@ -147,5 +149,20 @@ namespace animator
 	};
 
 	using instance_ptr = std::shared_ptr<instance>;
+
+#if defined(USE_IMGUI)
+	//	デバッグ表示用の登録情報
+	struct debug_entry
+	{
+		std::weak_ptr<instance> target;	//	インスタンス
+		std::string name;				//	表示名
+	};
+
+	//	デバッグ表示用に登録
+	void register_debug_instance(const instance_ptr& target, std::string_view name);
+
+	//	source を使っている実行中のインスタンス一覧
+	std::vector<debug_entry> collect_debug_instances(const animator_resource_ptr& source);
+#endif	//	defined(USE_IMGUI)
 
 }	//	namespace animator

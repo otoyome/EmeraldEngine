@@ -21,6 +21,7 @@ struct world_settings
 	effect_manager::effect_capacity effects;	//	エフェクトの容量
 #if defined(USE_IMGUI)
 	bool embedded = false;		//	エディターのビューポートに埋め込んで表示するか
+	bool game_preview = false;		//	エディターから再生しているゲームのワールドか
 #endif	//	defined(USE_IMGUI)
 };
 

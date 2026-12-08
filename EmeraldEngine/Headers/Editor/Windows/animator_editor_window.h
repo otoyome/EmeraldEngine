@@ -12,6 +12,7 @@
 #include "Editor/editor_items.h"
 #include "Editor/Animator/animator_graph_edit.h"
 #include "Animation/animator_resource.h"
+#include "Animation/animator_instance.h"
 #include "Model/model_resource.h"
 
 //	アニメーター編集ウィンドウ
@@ -109,6 +110,12 @@ private:	//	表示
 	void imgui_render_parameters();
 	void imgui_render_inspector();
 
+	void imgui_render_debug_target();
+	void imgui_render_debug_parameters(animator::instance& debug);
+	void draw_node_debug(ImDrawList* draw_list, const view_node& node, const state_graph::layer& layer) const;
+	bool node_contains_state(const node_ref& ref, const state_graph::layer& layer, const state_graph::state_node* state) const;
+	bool machine_contains_state(id machine_index, const state_graph::layer& layer, const state_graph::state_node* state) const;
+
 	void imgui_render_state_inspector(id state_index);
 	void imgui_render_machine_inspector(id machine_index);
 	void imgui_render_entry_inspector(id machine_index);
@@ -165,6 +172,7 @@ private:
 	animator::data editing;
 	bool dirty = false;
 	bool loaded = false;
+	std::weak_ptr<animator::instance> debug_target;	//	表示する実行中のインスタンス
 	std::string message;
 
 	//	元に戻す/やり直し (変更前のデータを丸ごと積む)

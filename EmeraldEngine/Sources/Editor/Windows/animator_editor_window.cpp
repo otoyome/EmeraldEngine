@@ -101,6 +101,75 @@ namespace
 		ImGui::TextDisabled("-");
 		return false;
 	}
+
+	//	実行中の変数を型に合わせて編集
+	void edit_live_variable(const char* label, state_graph::variable_container& variables, const state_graph::variable_definition& definition)
+	{
+		const core::hash_key key = core::generate_hash(definition.name);
+		switch (definition.get_type())
+		{
+			case state_graph::variable_types::int_value:
+			{
+				if (const int* current = variables.get<int>(key))
+				{
+					int value = *current;
+					if (ImGui::InputInt(label, &value))
+						variables.set(key, value);
+					return;
+				}
+				break;
+			}
+			case state_graph::variable_types::float_value:
+			{
+				if (const float* current = variables.get<float>(key))
+				{
+					float value = *current;
+					if (ImGui::DragFloat(label, &value, 0.01f))
+						variables.set(key, value);
+					return;
+				}
+				break;
+			}
+			case state_graph::variable_types::bool_value:
+			{
+				if (const bool* current = variables.get<bool>(key))
+				{
+					bool value = *current;
+					if (ImGui::Checkbox(label, &value))
+						variables.set(key, value);
+					return;
+				}
+				break;
+			}
+			case state_graph::variable_types::trigger_value:
+			{
+				if (const state_graph::trigger* current = variables.get<state_graph::trigger>(key))
+				{
+					state_graph::trigger value = *current;
+					if (ImGui::Checkbox(label, &value.value))
+						variables.set(key, value);
+					return;
+				}
+				break;
+			}
+			case state_graph::variable_types::string_value:
+			{
+				if (const std::string* current = variables.get<std::string>(key))
+				{
+					std::string value = *current;
+					if (ImGui::InputTextUtf8(label, value))
+						variables.set(key, value);
+					return;
+				}
+				break;
+			}
+			default:
+			{
+				break;
+			}
+		}
+		ImGui::TextDisabled("-");
+	}
 }
 
 animator_editor_window::animator_editor_window(std::string_view file_path)
@@ -372,6 +441,9 @@ void animator_editor_window::imgui_render_toolbar(std::shared_ptr<editor_items::
 
 	ImGui::SameLine();
 	ImGui::TextDisabled("%s", dirty ? "* modified" : "");
+
+	ImGui::SameLine();
+	imgui_render_debug_target();
 }
 
 void animator_editor_window::collect_clip_names()
@@ -525,6 +597,72 @@ void animator_editor_window::imgui_render_parameters()
 			notify_changed();
 			break;
 		}
+	}
+	ImGui::EndTable();
+
+	//	実行中のインスタンスの値
+	if (const animator::instance_ptr debug = debug_target.lock())
+		imgui_render_debug_parameters(*debug);
+}
+
+void animator_editor_window::imgui_render_debug_target()
+{
+	ImGui::TextUnformatted("debug:");
+	ImGui::SameLine();
+
+	const std::vector<animator::debug_entry> entries = animator::collect_debug_instances(target);
+	const animator::instance_ptr current = debug_target.lock();
+	std::string preview = "(none)";
+	for (const animator::debug_entry& entry : entries)
+	{
+		if (current && entry.target.lock() == current)
+			preview = to_utf8(entry.name);
+	}
+
+	ImGui::SetNextItemWidth(200.0f);
+	if (ImGui::BeginCombo("##debug_target", preview.c_str()))
+	{
+		if (ImGui::Selectable("(none)", !current))
+			debug_target.reset();
+		for (size_t index = 0; index < entries.size(); ++index)
+		{
+			const animator::instance_ptr candidate = entries[index].target.lock();
+			if (!candidate)
+				continue;
+			ImGui::PushID(static_cast<int>(index));
+			if (ImGui::Selectable(to_utf8(entries[index].name).c_str(), candidate == current))
+				debug_target = candidate;
+			ImGui::PopID();
+		}
+		ImGui::EndCombo();
+	}
+
+	//	実行中のインスタンスは構築した時のグラフで動いているので、編集後はずれる
+	if (current && dirty)
+	{
+		ImGui::SameLine();
+		ImGui::TextColored(warning_color, "(edited: may not match)");
+	}
+}
+
+void animator_editor_window::imgui_render_debug_parameters(animator::instance& debug)
+{
+	ImGui::SeparatorText("Live");
+	if (!ImGui::BeginTable("live_parameters", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp))
+		return;
+
+	state_graph::variable_container& variables = debug.get_variables();
+	for (size_t index = 0; index < editing.graph.variables.size(); ++index)
+	{
+		const state_graph::variable_definition& definition = editing.graph.variables[index];
+		ImGui::PushID(static_cast<int>(index));
+		ImGui::TableNextRow();
+		ImGui::TableNextColumn();
+		ImGui::TextUnformatted(to_utf8(definition.name).c_str());
+		ImGui::TableNextColumn();
+		ImGui::SetNextItemWidth(-FLT_MIN);
+		edit_live_variable("##live", variables, definition);
+		ImGui::PopID();
 	}
 	ImGui::EndTable();
 }

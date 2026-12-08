@@ -550,8 +550,26 @@ void model_object::update_morph_animation(const animation::clip& clip, float cur
 	}
 }
 
+#if defined(USE_IMGUI)
+void model_object::register_animator_debug()
+{
+	//	ワールドで更新されている時に、実行中のワールドの物だけ登録する
+	if (debug_registered_animator.lock() == animator_instance)
+		return;
+	if (!get_context().get_editor().is_game_preview())
+		return;
+
+	debug_registered_animator = animator_instance;
+	animator::register_debug_instance(animator_instance, get_name());
+}
+#endif	//	defined(USE_IMGUI)
+
 void model_object::update_animator(float elapsed_time)
 {
+#if defined(USE_IMGUI)
+	register_animator_debug();
+#endif	//	defined(USE_IMGUI)
+
 	//	アニメーターから姿勢取得
 	animator_instance->update(elapsed_time);
 	if (!animator_instance->evaluate(animator_pose))

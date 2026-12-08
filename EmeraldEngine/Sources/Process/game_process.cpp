@@ -125,6 +125,9 @@ bool game_process::enter()
 	world_settings settings;
 	settings.effects.emitter_max = static_cast<UINT>((std::max)(effect_emitter_max_variable.get(), 1));
 	settings.effects.particle_max = static_cast<UINT>((std::max)(effect_particle_max_variable.get(), 1));
+#if defined(USE_IMGUI)
+	settings.game_preview = game_preview;
+#endif	//	defined(USE_IMGUI)
 	main_world = std::make_unique<world>(settings);
 
 	{

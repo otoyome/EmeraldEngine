@@ -249,7 +249,9 @@ void scene_editor_process::start_play(const std::vector<scene_resource_ptr>& res
 
 	playing = true;
 	play_open_file = std::string(open_file);
-	self.request_process(std::make_unique<game_process>(self, resources));
+	auto game = std::make_unique<game_process>(self, resources);
+	game->set_game_preview(true);
+	self.request_process(std::move(game));
 	self.window.set_visible(true);
 }
 

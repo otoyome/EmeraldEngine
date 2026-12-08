@@ -18,6 +18,7 @@ world::world(const world_settings& settings)
 #if defined(USE_IMGUI)
 	debug_primitives = std::make_unique<debug_primitive_collector>();
 	context.get_editor().set_embedded(settings.embedded);
+	context.get_editor().set_game_preview(settings.game_preview);
 #endif	//	defined(USE_IMGUI)
 }
 

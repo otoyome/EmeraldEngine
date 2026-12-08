@@ -111,6 +111,10 @@ private:
 	void update_node_animation(const animation::clip& clip, float current_time, float previous_time);
 	void update_morph_animation(const animation::clip& clip, float current_time, float previous_time);
 	void update_animator(float elapsed_time);
+
+#if defined(USE_IMGUI)
+	void register_animator_debug();
+#endif	//	defined(USE_IMGUI)
 	void update_ik();
 
 	void load_model(std::string_view file_path);
@@ -155,5 +159,6 @@ private:
 
 #if defined(USE_IMGUI)
 	std::shared_ptr<editor_items::context> items_context;
+	std::weak_ptr<animator::instance> debug_registered_animator;
 #endif	//	defined(USE_IMGUI)
 };

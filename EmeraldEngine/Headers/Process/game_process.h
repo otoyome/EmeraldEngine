@@ -44,11 +44,13 @@ public:
 	void post_render() override;
 #if defined(USE_IMGUI)
 	void imgui_render() override;
+
+	//	エディターから再生するゲームか設定
+	void set_game_preview(bool value) { game_preview = value; }
 #endif	//	defined(USE_IMGUI)
 
 	bool create_display_resources() override;
 	void release_display_resources() override;
-
 
 private:
 	std::unique_ptr<world> main_world;				//	ワールド
@@ -61,5 +63,6 @@ private:
 	std::unique_ptr<console_command> step_command;
 	outliner_window outliner;					//	シーンとオブジェクトの木の窓
 	inspector_window inspector;					//	選んでいるオブジェクトの設定の窓
+	bool game_preview = false;					//	エディターから再生するゲームか
 #endif	//	defined(USE_IMGUI)
 };

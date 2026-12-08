@@ -396,3 +396,34 @@ void animator::instance::accumulate(size_t clip_index, float weight, double norm
 
 	total_weight += weight;
 }
+
+#if defined(USE_IMGUI)
+namespace
+{
+	std::mutex debug_mutex;								//	“o˜^•\‚Ì”r‘¼
+	std::vector<animator::debug_entry> debug_entries;	//	“o˜^•\
+}
+
+void animator::register_debug_instance(const instance_ptr& target, std::string_view name)
+{
+	if (!target)
+		return;
+	std::scoped_lock lock(debug_mutex);
+	debug_entries.push_back({ target, std::string(name) });
+}
+
+std::vector<animator::debug_entry> animator::collect_debug_instances(const animator_resource_ptr& source)
+{
+	std::scoped_lock lock(debug_mutex);
+	std::erase_if(debug_entries, [](const debug_entry& entry) { return entry.target.expired(); });
+
+	std::vector<debug_entry> out;
+	for (const debug_entry& entry : debug_entries)
+	{
+		const instance_ptr locked = entry.target.lock();
+		if (locked && locked->get_animator_resource() == source)
+			out.push_back(entry);
+	}
+	return out;
+}
+#endif	//	defined(USE_IMGUI)
