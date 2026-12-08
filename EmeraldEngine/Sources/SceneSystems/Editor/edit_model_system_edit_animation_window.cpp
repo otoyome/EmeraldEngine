@@ -80,12 +80,7 @@ void edit_model_system::imgui_render_animation()
 		bool animation_playing = edit_model->get_animation_speed() > 0.5f;
 		float animation_time = edit_model->get_animation_time();
 
-		//	アニメーションリスト
-		ImGui::Combo("animation", animation_id, animation_names);
-		//ImGui::SliderInt("animation", &animation_id, 0, animation_names.size() - 1);
-
 		//	追加/削除
-		ImGui::SameLine();
 		if (ImGui::Button("Add"))
 		{
 			std::string file_path;
@@ -160,6 +155,12 @@ void edit_model_system::imgui_render_animation()
 			if (ImGui::Button("delete"))
 				is_delete = true;
 		}
+
+		//	アニメーションリスト
+		animation_names = edit_model->get_animation_names();
+		ImGui::Combo("animation", animation_id, animation_names);
+		//ImGui::SliderInt("animation", &animation_id, 0, animation_names.size() - 1);
+		ImGui::Separator();
 
 		//	操作系
 		ImGui::Checkbox("loop", &animation_loop);
