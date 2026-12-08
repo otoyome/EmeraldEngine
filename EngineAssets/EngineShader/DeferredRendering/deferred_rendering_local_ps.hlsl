@@ -1,5 +1,7 @@
 #include "deferred_rendering.hlsli"
 
+#include "toon_shadow_map.hlsli"
+
 float4 main(VS_OUT pin) : SV_TARGET
 {
     //  GBufferテクスチャから情報をデコードする
@@ -26,7 +28,10 @@ float4 main(VS_OUT pin) : SV_TARGET
             if (IsGBufferFlags(data, material_attribute_shadow_receiver) &&
                 local_light.attribute & light_flag_use_shadow)
             {
-                shadowing_attenuation = shadowing_process_local(data.w_position, normalize(data.w_normal), local_light.position.xyz).rgb;
+                if (IsToonShadowPixel(data))
+                    shadowing_attenuation = toon_shadowing_process_local(data.w_position, normalize(data.w_normal), local_light.position.xyz).rgb;
+                else
+                    shadowing_attenuation = shadowing_process_local(data.w_position, normalize(data.w_normal), local_light.position.xyz).rgb;
             }
 
             LightingData lighting_data;

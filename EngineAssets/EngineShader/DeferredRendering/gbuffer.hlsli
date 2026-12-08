@@ -35,23 +35,23 @@ static const uint gbuffer_bitangent_sign_bit = 1u << gbuffer_stencil_bit_count;
 //  GBuffer情報構造体
 struct GBufferData
 {
-    float3 base_color;          //  ベースカラー
-    uint shading_model;         //  シェーディング方式
-    float3 w_normal;            //  ワールド法線
-    float3 w_tangent;           //  ワールド接線
-    float bitangent_sign;       //  従法線の向き
-    float3 w_position;          //  ワールド座標
-    float2 velocity;            //  速度
-    float linear_depth;         //  線形深度(Decode時のみ)
-    float roughness;            //  粗さ
-    float metalness;            //  金属質
-    float occlusion;            //  遮蔽値
-    float specular;             //  鏡面反射率の調整値
-    uint stencil;               //  ビットフラグ(下位 15bit のみ有効)
+    float3 base_color;      //  ベースカラー
+    uint shading_model;     //  シェーディング方式
+    float3 w_normal;        //  ワールド法線
+    float3 w_tangent;       //  ワールド接線
+    float bitangent_sign;   //  従法線の向き
+    float3 w_position;      //  ワールド座標
+    float2 velocity;        //  速度
+    float linear_depth;     //  線形深度(Decode時のみ)
+    float roughness;        //  粗さ
+    float metalness;        //  金属質
+    float occlusion;        //  遮蔽値
+    float specular;         //  鏡面反射率の調整値
+    uint stencil;           //  ビットフラグ(下位 15bit のみ有効)
 
-    float4 custom_data0;        //  ユーザー任意の情報
-    float4 custom_data1;        //  ユーザー任意の情報
-    float4 custom_data2;        //  ユーザー任意の情報
+    float4 custom_data0;    //  ユーザー任意の情報
+    float4 custom_data1;    //  ユーザー任意の情報
+    float4 custom_data2;    //  ユーザー任意の情報
 };
 
 //  GBufferテクスチャ受け渡し用構造体
@@ -418,6 +418,12 @@ void SetGBufferFlags(inout uint data, uint bit_flag, bool flag)
 void SetGBufferFlags(inout GBufferData data, uint bit_flag, bool flag)
 {
     SetGBufferFlags(data.stencil, bit_flag, flag);
+}
+
+//  トゥーン用の影表現を使うか判定
+bool IsToonShadowPixel(GBufferData data)
+{
+    return data.shading_model == shading_model_toon_lit;
 }
 
 //	デバッグ用：メッシュレット用にIDから疑似ランダムな色を生成する

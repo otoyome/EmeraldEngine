@@ -30,11 +30,16 @@ cbuffer TOON_MATERIAL_CONSTANT_BUFFER
 {
     float4  base_color;                     //  ベースカラー
     float4  sss_color;                      //  SSS乗算カラー
+
     float   roughness;                      //  粗さ
     float   metallic;                       //  金属質
     float   shade_threshold;                //  陰影閾値
     float   shade_offset;                   //  陰影オフセット
+
     float4  fake_ambient_color;             //  疑似的な環境光色
+
+    float   specular_power;                 //  スペキュラパワー
+    float   specular_size;                  //  スペキュラサイズ
 
     //  背面法による輪郭線情報
     float   outline_thickness;              //  輪郭線の厚み
@@ -81,44 +86,62 @@ SurfaceData surface(VS_OUT pin, bool is_front_face)
     }
     else
     {
+        data.roughness = roughness;
+        data.metalness = metallic;
+
         //  SSSカラー
         //  RGB : 陰色
         //  A : 空き
-        data.custom_data0.rgb = sss_color.rgb;
-        if (HAS_RESOURCE(SssMap))
+        float4 sss_work_color = float4(sss_color.rgb, 0);
         {
-            data.custom_data0.rgb *= TEXTURE2D_SAMPLE(SssMap, pin.texcoord[SssTexcoord]).rgb;
+            if (HAS_RESOURCE(SssMap))
+            {
+                sss_work_color.rgb *= TEXTURE2D_SAMPLE(SssMap, pin.texcoord[SssTexcoord]).rgb;
+            }
+            //  環境光の色は陰部にのみ適応される
+            sss_work_color.rgb = apply_light_modifications(sss_work_color.rgb, fake_ambient_color.rgb);
+            // 赤色がシェーディング補正値なので格納
+            sss_work_color.a = saturate(pin.color[0].r);
         }
-        //  環境光の色は陰部にのみ適応
-        //data.shade_color.rgb = apply_light_modifications(data.shade_color.rgb, fake_ambient_color.rgb);
-        data.custom_data0.rgb *= fake_ambient_color.rgb;
 
         //  ILMカラー
         //  R : ハイライト強度
         //  G : テクスチャベースでの焼き込み影
         //  B : ハイライトの入りやすさ
         //  A :
-        data.custom_data1.rgb = float3(0, 1, 0);
-        if (HAS_RESOURCE(IlmMap))
+        float4 ilm_work_color = float4(0, 1, 0, 0);
         {
-            data.custom_data1.rgb = TEXTURE2D_SAMPLE(IlmMap, pin.texcoord[IlmTexcoord]).rgb;
+            if (HAS_RESOURCE(IlmMap))
+            {
+                ilm_work_color.rgb = TEXTURE2D_SAMPLE(IlmMap, pin.texcoord[IlmTexcoord]).rgb;
+            }
+            ilm_work_color.a = saturate(shade_threshold);
         }
 
-        data.roughness = roughness;
-        data.metalness = metallic;
-
-        //  詳細情報
+        //  詳細情報を描き込み
         if (HAS_RESOURCE(DetailMap))
         {
             float4 detail_color = TEXTURE2D_SAMPLE(DetailMap, pin.texcoord[DetailTexcoord]);
             data.base_color.rgb *= detail_color.rgb;
-            data.custom_data0.rgb *= detail_color.rgb;
+            sss_work_color.rgb *= detail_color.rgb;
+        }
+
+        //  パラメーター情報
+        float4 parameter_data;
+        {
+            parameter_data.r = saturate(shade_offset);
+            {
+                float encoded = log2(1.0f + max(specular_power, 0.0f));  // 対数変換
+                uint v = (uint)round(saturate(encoded / 32.0f) * 65535.0f); // 16bit UNORMに量子化
+                parameter_data.gb = float2((v & 0xFF) / 255.0f, (v >> 8) / 255.0f);
+            }
+            parameter_data.a = specular_size;
         }
 
         //  シェーディングモデル側にパラメーター引き渡し
-        data.custom_data1.a = saturate(shade_threshold);
-        data.custom_data2.r = saturate(shade_offset);
-        data.custom_data0.a = saturate(pin.color[0].r); // 赤色がシェーディング補正値なので格納
+        data.custom_data0 = sss_work_color;
+        data.custom_data1 = ilm_work_color;
+        data.custom_data2 = parameter_data;
     }
 
     data.shading_model = is_outline_pixel ? shading_model_unlit : material_shading_model;

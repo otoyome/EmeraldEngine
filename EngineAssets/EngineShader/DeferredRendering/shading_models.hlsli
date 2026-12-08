@@ -128,38 +128,44 @@ DirectLighting integrate_bxdf(in GBufferData gbuffer_data, in LightingData light
             float3 base_color = gbuffer_data.base_color;
             //  custom_data0 : rgb = 陰色, a = 頂点カラーR
             //  custom_data1 : rgb = ILM, a = 陰影閾値
-            //  custom_data2 : r = 陰影オフセット
+            //  custom_data2 : r = 陰影オフセット 1が標準で0だと必ず影になる,
+            //                 gb = スペキュラ強度, a = スペキュラサイズ
             float3 shade_color = gbuffer_data.custom_data0.rgb;
             float3 ilm_color = gbuffer_data.custom_data1.rgb;
+            float vertex_r  = gbuffer_data.custom_data0.a;
+            float shading_threshold = gbuffer_data.custom_data1.a;
+            float shading_offset = gbuffer_data.custom_data2.r;
+            float specular_power = 10.0f;
+            {
+                uint lo = (uint)round(gbuffer_data.custom_data2.g * 255.0f);
+                uint hi = (uint)round(gbuffer_data.custom_data2.b * 255.0f);
+                uint v = lo | (hi << 8);
+                float normalized = v / 65535.0f;
+                specular_power = exp2(normalized * 32.0f) - 1.0f;
+            }
+            float specular_size = gbuffer_data.custom_data2.a;
+
             float3 normal = normalize(gbuffer_data.w_normal);
             float3 lighting_direction = -normalize(lighting_data.direction);
             float3 view_vector = -normalize(gbuffer_data.w_position.xyz - lighting_data.camera_position.xyz);
+
             // 反射ベクトルベースでも良いが、動きが安定しやすいのでハーフベクトルにしておく
             float3 half_vector = normalize(lighting_direction + view_vector);
-
-            //  r : 陰影判定の閾値に対するオフセット 1が標準で0だと必ず影になる
-            float vertex_r  = gbuffer_data.custom_data0.a;
-
-            float shading_threshold = gbuffer_data.custom_data1.a;
-            float shading_offset = gbuffer_data.custom_data2.r;
 
             //  各種係数算出
             float n_dot_l   = saturate(dot(normal, lighting_direction));
             float n_dot_v   = saturate(dot(normal, view_vector));
             float n_dot_h   = saturate(dot(normal, half_vector));
 
-            //	ベースカラー算出
-            //base_color  = apply_light_modifications(base_color, lighting_data.color);
-            base_color *= lighting_data.color;
+            //  ベースカラー算出
+            base_color  = apply_light_modifications(base_color, lighting_data.color);
 
             //  スペキュラ算出
             float3 specular_color;
             {
-                float specular_power = 10.0f;
                 //  ILMのR成分を元にベースカラーを調整して元の色見に近い色を生成。
                 float3  base  = lerp((float3)1.0f, min(base_color.rgb, 1.0f), 0.9f) * ilm_color.r;
-                //specular_color = apply_light_modifications(base, lighting_data.color, specular_power);
-                specular_color = base * lighting_data.color * specular_power;
+                specular_color = apply_light_modifications(base, lighting_data.color, specular_power);
             }
 
             //  計算補正
@@ -181,22 +187,24 @@ DirectLighting integrate_bxdf(in GBufferData gbuffer_data, in LightingData light
                 modified_n_dot_h    = saturate_mediump((1.0f - (1.0f - n_dot_h) / ilm_color.b));
             }
 
-            //	ベースカラーとハイライト合成
+            //  ベースカラーとハイライト合成
             float3  base_and_specular_color = 0.0f;
             {
-                float specular_size = 0.2f;
                 float factor = (modified_n_dot_h >= saturate(1.0f - specular_size));
                 base_and_specular_color = lerp(base_color.rgb, specular_color, factor);
             }
 
-            //	シェーディング判定
+            //  シェーディング判定
             float shading_factor = min(vertex_r >= shading_threshold, modified_n_dot_l >= shading_threshold);
 
             //  シャドウ判定
-            float3 shadow_factor = lighting_data.shadowing_attenuation * shading_factor;
+            float3 shadow_factor = shading_factor;
+            shadow_factor *= lighting_data.shading_attenuation;
+            //shadow_factor *= lighting_data.shadowing_attenuation;
+            shadow_factor *= step(0.9f, lighting_data.shadowing_attenuation);
 
             //  拡散反射光
-            result.diffuse = lerp(shade_color, base_and_specular_color, shadow_factor * lighting_data.shading_attenuation);
+            result.diffuse = lerp(shade_color, base_and_specular_color, shadow_factor);
             break;
         }
     }
