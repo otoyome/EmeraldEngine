@@ -25,8 +25,9 @@ struct retarget_profile
 	};
 
 public:
-	std::map<std::string, bone_data> bone_map;				//	ボーンマップ
+	std::map<std::string, bone_data> bone_map;			//	ボーンマップ
 	math::float3 base_scaling = { 1.0f, 1.0f, 1.0f };	//	基準のスケーリング情報
+	std::string reference_model_path;					//	PMX参照モデルパス
 
 	template<class Archive>
 	void serialize(Archive& archive, int version);

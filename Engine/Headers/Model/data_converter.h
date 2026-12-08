@@ -10,6 +10,11 @@
 
 #include "Animation/retarget_profile.h"
 
+#include <filesystem>
+
+class pmx_model;
+class mmd_reference_cache;
+
 namespace data_converter
 {
 	//	初期姿勢ポーズアニメーション名
@@ -75,15 +80,20 @@ namespace data_converter
 
 		struct convert_animation_data
 		{
-			std::string_view file_path;				//	ファイルパス
-			bool is_root_ignore = true;				//	ルートノードは無視
+			std::string_view file_path;						//	ファイルパス
+			bool is_root_ignore = true;						//	ルートノードは無視
 
-			model_resource_ptr retarget_resource;	//	リターゲッティングリソース
-			retarget_profile retarget_profile;		//	リターゲッティング情報
+			model_resource_ptr retarget_resource;			//	リターゲッティングリソース
+			retarget_profile retarget_profile;				//	リターゲッティング情報
+
+			mmd_reference_cache* reference_cache = nullptr;	//	参照モデルキャッシュ
 		};
 
 		bool convert(model_resource& resource, const convert_model_data& convert_data);
 		bool convert(animation_resource& resource, const convert_animation_data& convert_data);
+
+		//	PMXファイルから計算用モデルを生成
+		std::shared_ptr<pmx_model> load_pmx_model(const std::filesystem::path& path);
 	}	//	namespace mmd
 
 }	//	namespace	data_converter

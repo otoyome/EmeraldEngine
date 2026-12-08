@@ -70,6 +70,8 @@
     <ClInclude Include="Headers\CoordinateSystem\spatial.h" />
     <ClInclude Include="Headers\Graphics\Pipeline\custom_pipeline_state.h" />
     <ClInclude Include="Headers\Model\data_converter.h" />
+    <ClInclude Include="Headers\Model\data_converter_retarget.h" />
+    <ClInclude Include="Headers\Model\mmd_reference_cache.h" />
     <ClInclude Include="Headers\Effect\effect_instance.h" />
     <ClInclude Include="Headers\Effect\effect_resource.h" />
     <ClInclude Include="Headers\Graphics\UI\font_data.h" />
@@ -129,6 +131,7 @@
     <ClInclude Include="Headers\Graphics\Core\render_data.h" />
     <ClInclude Include="Headers\Graphics\Core\render_state_cache.h" />
     <ClInclude Include="Headers\Graphics\Core\render_pass.h" />
+    <ClInclude Include="Headers\Animation\humanoid_bone_mapper.h" />
     <ClInclude Include="Headers\Animation\retarget_profile.h" />
     <ClInclude Include="Headers\Core\cache_string.h" />
     <ClInclude Include="Headers\Animation\timeline_resource.h" />
@@ -232,6 +235,8 @@
     <ClCompile Include="Sources\Model\data_converter.cpp" />
     <ClCompile Include="Sources\Model\data_converter_gltf.cpp" />
     <ClCompile Include="Sources\Model\data_converter_mmd.cpp" />
+    <ClCompile Include="Sources\Model\data_converter_retarget.cpp" />
+    <ClCompile Include="Sources\Model\mmd_reference_cache.cpp" />
     <ClCompile Include="Sources\Effect\effect_instance.cpp" />
     <ClCompile Include="Sources\Effect\effect_resource.cpp" />
     <ClCompile Include="Sources\Graphics\UI\font_data.cpp" />
@@ -273,6 +278,7 @@
     <ClCompile Include="Sources\Graphics\Core\render_data.cpp" />
     <ClCompile Include="Sources\Graphics\Core\render_state_cache.cpp" />
     <ClCompile Include="Sources\Graphics\Core\render_pass.cpp" />
+    <ClCompile Include="Sources\Animation\humanoid_bone_mapper.cpp" />
     <ClCompile Include="Sources\Animation\retarget_profile.cpp" />
     <ClCompile Include="Sources\Core\cache_string.cpp" />
     <ClCompile Include="Sources\Core\uuid.cpp" />

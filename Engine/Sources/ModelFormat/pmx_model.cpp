@@ -995,6 +995,11 @@ std::vector<std::string> pmx_model::get_animation_names()
 	return names;
 }
 
+bool pmx_model::remove_animation(std::string_view name)
+{
+	return animations.erase(std::string(name)) > 0;
+}
+
 pmx_model::animation* pmx_model::search_animation(std::string_view name)
 {
 	auto it	= animations.find(std::string(name));

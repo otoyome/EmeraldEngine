@@ -11,6 +11,7 @@
 #if defined(USE_IMGUI)
 #include "Animation/retarget_profile.h"
 #include "Animation/ik_solver.h"
+#include "Model/mmd_reference_cache.h"
 
 #include "Editor/editor_items.h"
 
@@ -80,7 +81,6 @@ private:
 
 	void combine_meshes();
 	void clear_combined_meshes();
-
 private:	//	編集ウィンドウ纏め系
 	bool initialize_edit_core();
 	bool uninitialize_edit_core();
@@ -205,6 +205,9 @@ private:
 	//	リターゲッティング情報
 	retarget_profile_data retarget_data;
 	std::size_t selected_retarget_data_index = 0;
+	mmd_reference_cache reference_model_cache;
+	bool is_open_retarget_window = false;
+	bool is_auto_map_overwrite = false;
 
 private:	//	頂点カラー編集系
 	bool is_edit_vertex_color = false;

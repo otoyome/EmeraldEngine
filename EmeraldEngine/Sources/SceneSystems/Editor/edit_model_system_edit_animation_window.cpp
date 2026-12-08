@@ -15,11 +15,19 @@
 #if defined(USE_IMGUI)
 #include "Editor/editor_camera.h"
 #include "Model/data_converter.h"
+#include "Animation/humanoid_bone_mapper.h"
+#include "ModelFormat/pmx_model.h"
+#include "Core/charset.h"
 
 namespace
 {
 	constexpr const TCHAR* AnimationFileDialogFilter =
 		L"モデルファイル (*.vmd, *.gltf, *.glb)\0*.vmd;*.gltf;*.glb;\0\
+		すべてのファイル (*.*)\0*.*\0";
+
+	//	参照モデル選択用
+	constexpr const TCHAR* ReferenceModelFileDialogFilter =
+		L"PMXファイル (*.pmx)\0*.pmx;\0\
 		すべてのファイル (*.*)\0*.*\0";
 
 	//	リターゲティング用ファイルパス
@@ -44,6 +52,9 @@ bool edit_model_system::uninitialize_animation()
 {
 	//	リターゲティング用情報読込
 	retarget_data.serialize(RetargetFilePath);
+
+	//	参照モデルキャッシュ破棄
+	reference_model_cache.clear();
 
 	return true;
 }
@@ -92,6 +103,11 @@ void edit_model_system::imgui_render_animation()
 					data_converter::mmd::convert_animation_data data;
 					data.file_path = file_path;
 					data.retarget_resource = resource;
+					data.reference_cache = &reference_model_cache;
+					//	プロファイルに参照モデルがあれば二段リターゲットになる
+					auto it = retarget_data.profiles.find(std::string(resource->get_file_path()));
+					if (it != retarget_data.profiles.end() && !it->second.empty())
+						data.retarget_profile = it->second[std::min(selected_retarget_data_index, it->second.size() - 1)];
 					//	アニメーション変換
 					data_converter::mmd::convert(animations, data);
 				}
@@ -186,14 +202,19 @@ void edit_model_system::imgui_render_animation()
 		}
 	}
 
-	if (is_delete)
+	auto& delete_animation_datas = edit_model->get_model_instance()->get_resource()->get_animations_for_editor();
+	if (is_delete && current_animation_id > 0 && static_cast<size_t>(current_animation_id) < delete_animation_datas.size())
 	{
-		auto& animation_datas = edit_model->get_model_instance()->get_resource()->get_animations_for_editor();
-		animation_datas.erase(animation_datas.begin() + current_animation_id);
+		//	タイムラインが持っているアニメーションのポインタを外す
+		editor_items::release_animation_editors(items_context);
+
+		delete_animation_datas.erase(delete_animation_datas.begin() + current_animation_id);
 		//	反映
 		edit_model->get_model_instance()->get_resource()->rebuild_clips();
-		if (current_animation_id >= animation_names.size())
-			edit_model->play_animation(animation_names.size(), edit_model->get_animation_loop(), 0.0f);
+
+		//	再生番号を範囲内に収める
+		const size_t next_animation_id = std::min(static_cast<size_t>(current_animation_id), delete_animation_datas.size() - 1);
+		edit_model->play_animation(next_animation_id, edit_model->get_animation_loop(), 0.0f);
 	}
 
 	//	編集モデルのボーン表示
@@ -347,6 +368,42 @@ void edit_model_system::imgui_retarget_window()
 	//	ベーススケーリング
 	ImGui::DragFloat3("base_scaling", &retarget_page.base_scaling.x, 0.001f, 0.0f, 1000.0f);
 
+	//	MMD参照モデル(VMD取込時の二段リターゲット用)
+	ImGui::TextUnformatted(retarget_page.reference_model_path.empty() ? "reference_model : (none)" : core::convert_utf8(retarget_page.reference_model_path).c_str());
+	if (ImGui::Button("select reference pmx"))
+	{
+		std::string path;
+		if (editor_items::open_file_dialog(ReferenceModelFileDialogFilter, path))
+		{
+			retarget_page.reference_model_path = path;
+			//	選び直した時は読み直させる
+			reference_model_cache.release(path);
+		}
+	}
+	ImGui::SameLine();
+	if (ImGui::Button("clear reference pmx"))
+		retarget_page.reference_model_path.clear();
+
+	//	ボーン自動対応
+	if (!retarget_page.reference_model_path.empty())
+	{
+		if (ImGui::Button("auto map"))
+		{
+			if (auto reference_model = reference_model_cache.acquire(retarget_page.reference_model_path))
+			{
+				std::vector<std::string> source_names;
+				source_names.reserve(reference_model->get_nodes().size());
+				for (auto& node : reference_model->get_nodes())
+					source_names.emplace_back(node.name);
+
+				const size_t assigned_count = humanoid_bone_mapper::auto_map(retarget_page, source_names, is_auto_map_overwrite);
+				DEBUG_LOG_CATEGORY(core::logger::categorys::animation, "retarget auto map[%zu]", assigned_count);
+			}
+		}
+		ImGui::SameLine();
+		ImGui::Checkbox("overwrite", &is_auto_map_overwrite);
+	}
+
 	ImGui::Separator();
 	//	ボーン選択
 	selected_bones.clear();
@@ -358,7 +415,7 @@ void edit_model_system::imgui_retarget_window()
 
 		ImGui::PushID(bone_data.first.data());
 		bool is_active = false;
-		if (ImGui::TreeNode(bone_data.first.data()))
+		if (ImGui::TreeNodeUtf8(bone_data.first.data()))
 		{
 			is_item_hover_and_active(is_active);
 			ImGui::InputTextUtf8("target_node", bone_data.second.target_name); is_item_hover_and_active(is_active);

@@ -13,6 +13,8 @@
 
 #include "Texture/texture_importer.h"
 #include "System/project_path.h"
+#include "Model/data_converter_retarget.h"
+#include "Model/mmd_reference_cache.h"
 
 namespace
 {
@@ -87,6 +89,129 @@ namespace
 	//	アニメーションサンプリングレート
 	constexpr float AnimationSamplingRate = system_units::convert_fps_to_sec(1.0f);
 
+	//	PMXのボーンからノードを構築(ルートノード + ボーン)
+	void build_pmx_nodes(std::vector<model_resource::node>& nodes, const pmx_model& model)
+	{
+		//	ルートノード追加
+		{
+			auto& node = nodes.emplace_back();
+			node.name = std::string("root node");
+			node.parent_index = model_resource::invalid_id;
+			//	MMDは1.0 == 80cm(目測)なので、スケールしておく
+			node.scale.x = ScaleFactorForMMDtoEMO;
+			node.scale.y = ScaleFactorForMMDtoEMO;
+			node.scale.z = ScaleFactorForMMDtoEMO;
+			node.rotation = math::quaternionf::rotation_xyz(RotationFactorForMMDtoEMO.x, RotationFactorForMMDtoEMO.y, RotationFactorForMMDtoEMO.z).to_float4();
+		}
+		for (auto& pmx_node : model.get_nodes())
+		{
+			auto& node = nodes.emplace_back();
+			node.name = pmx_node.name;
+			node.parent_index = (pmx_node.parent_node_index >= model.get_nodes().size()) ? 0 : pmx_node.parent_node_index + 1;
+
+			node.scale = pmx_node.calculate_data.init_scale;
+			node.rotation = pmx_node.calculate_data.init_rotation;
+			node.translation = pmx_node.calculate_data.init_translation;
+		}
+	}
+
+	//	キャッシュがあればキャッシュから、無ければ読み込む
+	std::shared_ptr<pmx_model> acquire_pmx_model(const std::filesystem::path& path, mmd_reference_cache* cache)
+	{
+		if (cache)
+			return cache->acquire(path);
+		return data_converter::mmd::load_pmx_model(path);
+	}
+
+	//	VMDをPMX上で計算(IK・付与解決)し、ルートノード + ボーンのアニメーションに焼き込む
+	bool bake_vmd(animation::data& animation, pmx_model& model, std::string_view vmd_path, std::string_view root_name)
+	{
+		const std::filesystem::path path(vmd_path);
+		const std::string motion_name = path.stem().string();
+		if (!model.add_vmd_animation(motion_name.c_str(), path.string().c_str()))
+			return false;
+
+		const auto* pmx_animation = model.search_animation(motion_name);
+		if (!pmx_animation)
+			return false;
+
+		animation.name = pmx_animation->name;
+		animation.end_time = pmx_animation->end_time;
+		animation.nodes.clear();
+		animation.nodes.reserve(model.get_nodes().size() + 1);
+
+		//	ルートノード登録
+		{
+			const math::float4 root_rotation = math::quaternionf::rotation_xyz(RotationFactorForMMDtoEMO.x, RotationFactorForMMDtoEMO.y, RotationFactorForMMDtoEMO.z).to_float4();
+			auto& aa = animation.nodes.emplace_back();
+			aa.node_name = std::string(root_name);
+			for (const float time : { 0.0f, animation.end_time })
+			{
+				auto& key = aa.nodes.emplace_back();
+				key.time = time;
+				key.scale.x = ScaleFactorForMMDtoEMO;
+				key.scale.y = ScaleFactorForMMDtoEMO;
+				key.scale.z = ScaleFactorForMMDtoEMO;
+				key.rotation = root_rotation;
+			}
+		}
+
+		//	ボーン分のノードを登録
+		for (auto& pmx_node : model.get_nodes())
+			animation.nodes.emplace_back().node_name = pmx_node.name;
+
+		std::vector<pmx_model::node_animation_data> node_datas;
+		auto sample = [&](float sampling_time)
+		{
+			model.compute_animation(motion_name, sampling_time, node_datas);
+			for (size_t node_index = 0; node_index < node_datas.size(); ++node_index)
+			{
+				auto& na = animation.nodes[node_index + 1].nodes.emplace_back();
+				na.time = sampling_time;
+				na.scale = node_datas[node_index].scale;
+				na.rotation = node_datas[node_index].rotation;
+				na.translation = node_datas[node_index].translation;
+			}
+		};
+		float sampling_time = 0.0f;
+		for (; sampling_time <= animation.end_time; sampling_time += AnimationSamplingRate)
+			sample(sampling_time);
+		if (sampling_time > animation.end_time)
+			sample(animation.end_time);
+
+		//	キャッシュされたモデルにアニメーションを残さない
+		model.remove_animation(motion_name);
+		return true;
+	}
+
+	//	参照モデル経由の二段リターゲット
+	bool retarget_from_reference(animation_resource& resource, const data_converter::mmd::convert_animation_data& convert_data)
+	{
+		auto model = ::acquire_pmx_model(convert_data.retarget_profile.reference_model_path, convert_data.reference_cache);
+		if (!model)
+		{
+			DEBUG_LOG_CATEGORY(core::logger::categorys::animation, "Reference PMX Load Failed");
+			return false;
+		}
+
+		//	参照モデルのスケルトンを生成
+		auto source_resource = std::make_shared<model_resource>();
+		::build_pmx_nodes(source_resource->get_nodes_for_editor(), *model);
+
+		//	VMDを参照モデル上で焼き込み
+		animation::data animation;
+		if (!::bake_vmd(animation, *model, convert_data.file_path, source_resource->get_nodes()[0].name))
+			return false;
+		source_resource->get_animations_for_editor().emplace_back(std::move(animation));
+		source_resource->rebuild_clips();
+
+		//	参照スケルトン > 出力先へリターゲット
+		model_instance source_model_instance(source_resource);
+		model_instance dest_model_instance(convert_data.retarget_resource);
+		auto retarget_node_indices = data_converter::retarget::compute_node_list(source_model_instance, dest_model_instance, convert_data.retarget_profile);
+		return data_converter::retarget::global_retarget(resource, source_model_instance, dest_model_instance, 0, retarget_node_indices, convert_data.retarget_profile);
+	}
+
 	//	PMX変換
 	bool convert(model_resource& resource, pmx_model& loader, const data_converter::mmd::convert_model_data& convert_data)
 	{
@@ -99,31 +224,7 @@ namespace
 		auto& animations = resource.get_animations_for_editor();
 
 		//	ノード構築
-		{
-			//	ルートノード追加
-			{
-				nodes.emplace_back();
-				auto& node = nodes.back();
-				node.name = std::string("root node");
-				node.parent_index = model_resource::invalid_id;
-				//	MMDは1.0 == 80cm(目測)なので、スケールしておく
-				node.scale.x = ScaleFactorForMMDtoEMO;
-				node.scale.y = ScaleFactorForMMDtoEMO;
-				node.scale.z = ScaleFactorForMMDtoEMO;
-				node.rotation = math::quaternionf::rotation_xyz(RotationFactorForMMDtoEMO.x, RotationFactorForMMDtoEMO.y, RotationFactorForMMDtoEMO.z).to_float4();
-			}
-			for (auto& pmx_node : loader.get_nodes())
-			{
-				nodes.emplace_back();
-				auto& node = nodes.back();
-				node.name = pmx_node.name;
-				node.parent_index = (pmx_node.parent_node_index >= loader.get_nodes().size()) ? 0 : pmx_node.parent_node_index + 1;
-
-				node.scale = pmx_node.calculate_data.init_scale;
-				node.rotation = pmx_node.calculate_data.init_rotation;
-				node.translation = pmx_node.calculate_data.init_translation;
-			}
-		}
+		::build_pmx_nodes(nodes, loader);
 
 		//	メッシュ構築
 		//	ノードはとりあえず末尾に追加していく
@@ -547,34 +648,34 @@ namespace
 
 }
 
+std::shared_ptr<pmx_model> data_converter::mmd::load_pmx_model(const std::filesystem::path& path)
+{
+	//	ファイル読み込み
+	std::ifstream	read_file;
+	read_file.open(path, std::ios::in | std::ios::binary);
+	if (!read_file)
+		return nullptr;
+
+	std::string	file_buffer;
+	file_buffer = std::string(std::istreambuf_iterator<char>(read_file), std::istreambuf_iterator<char>());
+
+	pmx_loader loader;
+	std::string directory = path.parent_path().string();
+	if (!loader.load(file_buffer.data(), file_buffer.size(), directory))
+		return nullptr;
+
+	return std::make_shared<pmx_model>(render_data::instance()->get_device().Get(), loader);
+}
+
 bool data_converter::mmd::convert(model_resource& resource, const convert_model_data& convert_data)
 {
-	{
-		std::filesystem::path path(convert_data.file_path);
-		path.replace_extension("pmx");
-		//	ファイル読み込み
-		pmx_loader loader;
-		{
-			std::string directory = path.parent_path().string();
+	std::filesystem::path path(convert_data.file_path);
+	path.replace_extension("pmx");
+	auto model = data_converter::mmd::load_pmx_model(path);
+	if (!model)
+		return false;
 
-			std::ifstream	read_file;
-			read_file.open(path, std::ios::in | std::ios::binary);
-			if (!read_file)
-				return false;
-
-			std::string	file_buffer;
-			file_buffer = std::string(std::istreambuf_iterator<char>(read_file), std::istreambuf_iterator<char>());
-			bool succeeded = loader.load(file_buffer.data(), file_buffer.size(), directory);
-			if (!succeeded)
-				return false;
-
-			pmx_model model = pmx_model(render_data::instance()->get_device().Get(), loader);
-			if (!::convert(resource, model, convert_data))
-				return false;
-		}
-	}
-
-	return true;
+	return ::convert(resource, *model, convert_data);
 }
 
 bool data_converter::mmd::convert(animation_resource& resource, const convert_animation_data& convert_data)
@@ -585,134 +686,36 @@ bool data_converter::mmd::convert(animation_resource& resource, const convert_an
 		return false;
 	}
 
-	//	MMDモデルの場合、IK情報をアニメーション情報に変換するので、
-	//	一旦元データのPMXを読み込む。無ければ作らない。今は。
-	std::unique_ptr<pmx_model> model;
-	{
-		std::filesystem::path path(convert_data.retarget_resource->get_file_path());
-		path.replace_extension("pmx");
-		//	ファイル読み込み
-		pmx_loader loader;
-		{
-			std::string directory = path.parent_path().string();
+	//	参照モデルが指定されていれば二段リターゲット
+	if (!convert_data.retarget_profile.reference_model_path.empty())
+		return ::retarget_from_reference(resource, convert_data);
 
-			std::ifstream	read_file;
-			read_file.open(path, std::ios::in | std::ios::binary);
-			if (!read_file)
-				return false;
-
-			std::string	file_buffer;
-			file_buffer = std::string(std::istreambuf_iterator<char>(read_file), std::istreambuf_iterator<char>());
-			bool succeeded = loader.load(file_buffer.data(), file_buffer.size(), directory);
-			if (!succeeded)
-				return false;
-
-			model = std::make_unique<pmx_model>(render_data::instance()->get_device().Get(), loader);
-		}
-
-		//	モーション登録
-		{
-			std::filesystem::path path(convert_data.file_path);
-			auto motion_name = path.filename();
-			motion_name.replace_extension("");
-			if (!model->add_vmd_animation(motion_name.string().c_str(), convert_data.file_path.data()))
-				return false;
-		}
-	}
+	//	MMDモデルの場合、IK情報をアニメーション情報に変換するので、元データのPMXを使う
+	std::filesystem::path pmx_path(convert_data.retarget_resource->get_file_path());
+	pmx_path.replace_extension("pmx");
+	auto model = ::acquire_pmx_model(pmx_path, convert_data.reference_cache);
+	if (!model)
+		return false;
 
 	auto& nodes = convert_data.retarget_resource->get_nodes_for_editor();
 	auto& meshes = convert_data.retarget_resource->get_meshes_for_editor();
-	auto& materials = convert_data.retarget_resource->get_materials_for_editor();
 
-	//	登録されているアニメーションを設定
-	for(auto& pmx_animation : model->get_animations())
+	animation::data animation;
+	if (!::bake_vmd(animation, *model, convert_data.file_path, nodes[0].name))
+		return false;
+
+	//	メッシュノード分登録
+	for (auto& mesh : meshes)
 	{
-		animation::data animation;
-		animation.name = pmx_animation.second.name;
-		animation.end_time = pmx_animation.second.end_time;
-
-		//	サイズ調整
-		animation.nodes.reserve(nodes.size());
-
-		//	ルートノード登録
-		{
-			animation.nodes.emplace_back();
-			auto& aa = animation.nodes.back();
-			aa.node_name = nodes[0].name;
-			aa.nodes.emplace_back();
-			auto& sa = aa.nodes.back();
-			sa.scale.x = ScaleFactorForMMDtoEMO;
-			sa.scale.y = ScaleFactorForMMDtoEMO;
-			sa.scale.z = ScaleFactorForMMDtoEMO;
-			sa.rotation = math::quaternionf::rotation_xyz(RotationFactorForMMDtoEMO.x, RotationFactorForMMDtoEMO.y, RotationFactorForMMDtoEMO.z).to_float4();
-			aa.nodes.emplace_back();
-			auto& ea = aa.nodes.back();
-			ea.time = animation.end_time;
-			ea.scale.x = ScaleFactorForMMDtoEMO;
-			ea.scale.y = ScaleFactorForMMDtoEMO;
-			ea.scale.z = ScaleFactorForMMDtoEMO;
-			ea.rotation = math::quaternionf::rotation_xyz(RotationFactorForMMDtoEMO.x, RotationFactorForMMDtoEMO.y, RotationFactorForMMDtoEMO.z).to_float4();
-		}
-
-		//	ボーン分のノードを登録
-		for (size_t node_index = 0; node_index < pmx_animation.second.nodes.size(); ++node_index)
-		{
-			animation.nodes.emplace_back().node_name = model->get_nodes()[node_index].name;
-		}
-		float sampling_time = 0;
-		for(sampling_time = 0; sampling_time <= animation.end_time; sampling_time += AnimationSamplingRate)
-		{
-			std::vector<pmx_model::node_animation_data> node_datas;
-			model->compute_animation(animation.name, sampling_time, node_datas);
-
-			UINT node_index = 1;
-			for (auto& node : node_datas)
-			{
-				auto& animation_nodes = animation.nodes[node_index++];
-				animation_nodes.nodes.emplace_back();
-				auto& na = animation_nodes.nodes.back();
-				na.time = sampling_time;
-				na.scale = node.scale;
-				na.rotation = node.rotation;
-				na.translation = node.translation;
-			}
-		}
-		if (sampling_time > animation.end_time)
-		{
-			std::vector<pmx_model::node_animation_data> node_datas;
-			model->compute_animation(animation.name, animation.end_time, node_datas);
-
-			UINT node_index = 1;
-			for (auto& node : node_datas)
-			{
-				auto& animation_nodes = animation.nodes[node_index++];
-				animation_nodes.nodes.emplace_back();
-				auto& na = animation_nodes.nodes.back();
-				na.time = animation.end_time;
-				na.scale = node.scale;
-				na.rotation = node.rotation;
-				na.translation = node.translation;
-			}
-		}
-
-		//	メッシュノード分登録
-		for (auto& mesh : meshes)
-		{
-			animation.nodes.emplace_back();
-			auto& aa = animation.nodes.back();
-			aa.node_name = nodes[mesh.node_index].name;
-			aa.nodes.emplace_back();
-			auto& sa = aa.nodes.back();
-			aa.nodes.emplace_back();
-			auto& ea = aa.nodes.back();
-			ea.time = animation.end_time;
-		}
-
-		//	アニメーション登録
-		resource.add_animation_data(animation);
-		return true;
+		auto& aa = animation.nodes.emplace_back();
+		aa.node_name = nodes[mesh.node_index].name;
+		aa.nodes.emplace_back();
+		aa.nodes.emplace_back().time = animation.end_time;
 	}
-	return false;
+
+	//	アニメーション登録
+	resource.add_animation_data(animation);
+	return true;
 }
 
 #endif	//	defined(USE_IMGUI)

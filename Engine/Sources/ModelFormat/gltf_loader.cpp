@@ -1330,7 +1330,8 @@ void gltf_loader::load_nodes(std::vector<node_data>& nodes)
 
 		node_data& node = nodes.at(gltf_node_index);
 
-		node.name = gltf_node.name;
+		//	ÉmÅ[Éhñºïœä∑
+		node.name = core::convert_utf8_to_shift_jis(gltf_node.name);
 		if (node.name.empty())
 			node.name = std::string("node ") + std::to_string(gltf_node_index);
 

@@ -16,6 +16,7 @@
 #if defined(USE_IMGUI)
 
 #include "Editor/editor_camera.h"
+#include "Core/charset.h"
 
 namespace
 {
@@ -140,12 +141,6 @@ void edit_model_system::imgui_render_panel(panel_regions region)
 					imgui_render_ik();
 					ImGui::EndTabItem();
 				}
-				//	リターゲッティング編集系ウィンドウ
-				if (ImGui::BeginTabItem("Retarget"))
-				{
-					imgui_retarget_window();
-					ImGui::EndTabItem();
-				}
 				//	ライティング・露出の確認用ウィンドウ
 				if (ImGui::BeginTabItem("Lighting"))
 				{
@@ -230,7 +225,7 @@ void edit_model_system::imgui_render_mesh_list()
 			}
 		}
 		ImGui::SameLine();
-		ImGui::Text(node.name.data());
+		ImGui::TextUnformatted(core::convert_utf8(node.name).c_str());
 		ImGui::PopID();
 	}
 }
@@ -407,6 +402,15 @@ bool edit_model_system::set_material_slot(std::size_t index, const material_reso
 
 void edit_model_system::imgui_render()
 {
+	//	リターゲット編集ウィンドウ
+	if (is_open_retarget_window && edit_model)
+	{
+		const std::string window_name = get_context().get_editor().make_window_name("Retarget");
+		if (ImGui::Begin(window_name.c_str(), &is_open_retarget_window))
+			imgui_retarget_window();
+		ImGui::End();
+	}
+
 	//	この窓の描画が全部終わった後なので、操作が終わっていて変更があれば履歴に積む
 	change_tracker.end(history);
 }
@@ -579,6 +583,9 @@ void edit_model_system::imgui_render_menu_bar()
 			if (vertex_color_edit_model)
 				vertex_color_edit_model->set_active(is_edit_vertex_color);
 		}
+
+		//	リターゲット編集ウィンドウの表示
+		ImGui::MenuItem("Retarget Window", nullptr, &is_open_retarget_window, has_model);
 		ImGui::Separator();
 		ImGui::EndMenu();
 	}

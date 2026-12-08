@@ -282,6 +282,9 @@
     <ClInclude Include="Headers\Animation\ik_solver.h">
       <Filter>Headers\Animation</Filter>
     </ClInclude>
+    <ClInclude Include="Headers\Animation\humanoid_bone_mapper.h">
+      <Filter>Headers\Animation</Filter>
+    </ClInclude>
     <ClInclude Include="Headers\Animation\retarget_profile.h">
       <Filter>Headers\Animation</Filter>
     </ClInclude>
@@ -484,6 +487,12 @@
       <Filter>Headers\ModelFormat</Filter>
     </ClInclude>
     <ClInclude Include="Headers\Model\data_converter.h">
+      <Filter>Headers\Model</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\Model\data_converter_retarget.h">
+      <Filter>Headers\Model</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\Model\mmd_reference_cache.h">
       <Filter>Headers\Model</Filter>
     </ClInclude>
     <ClInclude Include="Headers\Model\model_buffer_pool.h">
@@ -740,6 +749,9 @@
     <ClCompile Include="Sources\Animation\ik_solver.cpp">
       <Filter>Sources\Animation</Filter>
     </ClCompile>
+    <ClCompile Include="Sources\Animation\humanoid_bone_mapper.cpp">
+      <Filter>Sources\Animation</Filter>
+    </ClCompile>
     <ClCompile Include="Sources\Animation\retarget_profile.cpp">
       <Filter>Sources\Animation</Filter>
     </ClCompile>
@@ -921,6 +933,12 @@
       <Filter>Sources\Model</Filter>
     </ClCompile>
     <ClCompile Include="Sources\Model\data_converter_mmd.cpp">
+      <Filter>Sources\Model</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Model\data_converter_retarget.cpp">
+      <Filter>Sources\Model</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Model\mmd_reference_cache.cpp">
       <Filter>Sources\Model</Filter>
     </ClCompile>
     <ClCompile Include="Sources\Model\model_buffer_pool.cpp">

@@ -9,6 +9,7 @@
 #include "Animation/animation_data_version.h"
 
 #include "Model/model_resource_utility.h"
+#include "Model/data_converter_retarget.h"
 
 #if defined(USE_IMGUI)
 
@@ -127,37 +128,6 @@ namespace
 			}
 		}
 		return end_time;
-	}
-
-	//	リターゲッティング用にノードリストを生成
-	std::vector<std::pair<size_t, size_t>> compute_retarget_node_list(model_instance& source_model_instance, model_instance& dest_model_instance, const retarget_profile& retarget_profile)
-	{
-		std::vector<std::pair<size_t, size_t>> node_lists;
-
-		//	リターゲッティング用に存在するノードリスト算出
-		auto& destination_nodes = dest_model_instance.get_nodes();
-		for (UINT destination_node_index = 0; destination_node_index < destination_nodes.size(); ++destination_node_index)
-		{
-			auto& destination_node = destination_nodes[destination_node_index];
-
-			//	ソース側がノードを持っているか判定
-			size_t source_node_index = source_model_instance.get_node_index_by_name(destination_node.name);
-			if (source_node_index == model_resource::invalid_id)
-			{
-				//	無ければリターゲットボーンマップから検索
-				auto it = retarget_profile.bone_map.find(destination_node.name);
-				if (it != retarget_profile.bone_map.end())
-				{
-					source_node_index = source_model_instance.get_node_index_by_name(it->second.target_name);
-				}
-			}
-			if (source_node_index == model_resource::invalid_id)
-				continue;
-
-			node_lists.emplace_back(std::make_pair(destination_node_index, source_node_index));
-		}
-
-		return node_lists;
 	}
 
 	//	GLTF > EMOに変換
@@ -615,186 +585,6 @@ namespace
 		return true;
 	}
 
-	//	通常リターゲッティング
-	bool normal_retarget(animation_resource& animation_resource,
-						 model_instance& source_model_instance,
-						 model_instance& dest_model_instance,
-						 size_t source_animation_index,
-						 std::vector<std::pair<size_t, size_t>> retarget_node_indices,
-						 const data_converter::gltf::convert_animation_data& convert_data)
-	{
-		//	アニメーションの基準をスケーリング
-		auto animation_node_adjust = [&](const model_instance& model_instance,
-										 std::vector<model_instance::node_animation>& nodes)
-		{
-			auto& bone_map = convert_data.retarget_profile.bone_map;
-			for (UINT index = 0; index < nodes.size(); ++index)
-			{
-				if (model_instance.get_nodes()[index].parent_index == model_resource::invalid_id)
-				{
-					nodes[index].scale.x *= convert_data.retarget_profile.base_scaling.x;
-					nodes[index].scale.y *= convert_data.retarget_profile.base_scaling.y;
-					nodes[index].scale.z *= convert_data.retarget_profile.base_scaling.z;
-				}
-				else
-				{
-					//	ボーン補助
-					for (auto& retarget_node_index : retarget_node_indices)
-					{
-						if (retarget_node_index.second != index)
-							continue;
-
-						auto& name = dest_model_instance.get_nodes()[retarget_node_index.first].name;
-						auto it = bone_map.find(name);
-						if (it == bone_map.end())
-							continue;
-
-						auto& data = bone_map.find(name)->second;
-
-						math::matrixf LocalMatrix;
-						LocalMatrix = math::matrixf::scaling(nodes[index].scale.x, nodes[index].scale.y, nodes[index].scale.z);
-						LocalMatrix *= math::matrixf::rotation_quaternion(math::quaternionf(nodes[index].rotation));
-						LocalMatrix *= math::matrixf::translation(nodes[index].translation.x, nodes[index].translation.y, nodes[index].translation.z);
-						
-						math::matrixf AdjustMatrix;
-						AdjustMatrix = math::matrixf::scaling(data.scale.x, data.scale.y, data.scale.z);
-						AdjustMatrix *= math::matrixf::rotation_quaternion(math::quaternionf(data.rotation));
-						AdjustMatrix *= math::matrixf::translation(data.translation.x, data.translation.y, data.translation.z);
-
-						math::vector3f Scale, Translation;
-						math::quaternionf Rotation;
-						(AdjustMatrix * LocalMatrix).decompose(Scale, Rotation, Translation);
-
-						nodes[index].scale = Scale.to_float3();
-						nodes[index].rotation = Rotation.to_float4();
-						nodes[index].translation = Translation.to_float3();
-					}
-				}
-			}
-		};
-
-		auto& source_animations = source_model_instance.get_resource()->get_animations();
-		auto& source_animation = source_animations[source_animation_index];
-
-		animation::data dest_animation;
-		dest_animation.name = source_animation.name;
-		dest_animation.end_time = source_animation.end_time;
-		dest_animation.nodes.resize(dest_model_instance.get_nodes().size());
-		for (auto& retarget_node_index : retarget_node_indices)
-		{
-			auto& dest_node_index = retarget_node_index.first;
-			auto& source_node_index = retarget_node_index.second;
-			auto& dest_instance_node = dest_model_instance.get_nodes()[dest_node_index];
-			auto& source_instance_node = source_model_instance.get_nodes()[source_node_index];
-
-			//	初期姿勢に変換
-			std::vector<model_instance::node_animation> dest_animation_nodes;
-			{
-				std::vector<model_instance::node_animation> source_nodes;
-				dest_model_instance.compute_animation_nodes(dest_animation_nodes, 0, 0.0f);
-				source_model_instance.compute_animation_nodes(source_nodes, 0, 0.0f);
-				animation_node_adjust(source_model_instance, source_nodes);
-
-				dest_model_instance.set_node_poses(dest_animation_nodes);
-				source_model_instance.set_node_poses(source_nodes);
-
-				dest_model_instance.update_transform(math::transformd::identity());
-				source_model_instance.update_transform(math::transformd::identity());
-			}
-
-			//	バインド行列を生成
-			math::matrixf SourceParentMatrix;
-			if (source_instance_node.parent_index != model_resource::invalid_id)
-			{
-				auto& parent_instance_node = source_model_instance.get_nodes()[source_instance_node.parent_index];
-				SourceParentMatrix = math::matrixf(parent_instance_node.global_transform);
-			}
-			math::matrixf SourceMatrix(source_instance_node.global_transform);
-			math::matrixf InverseSourceMatrix = SourceMatrix.inverted();
-
-			math::matrixf DestParentMatrix;
-			if (dest_instance_node.parent_index != model_resource::invalid_id)
-			{
-				auto& parent_instance_node = dest_model_instance.get_nodes()[dest_instance_node.parent_index];
-				DestParentMatrix = math::matrixf(parent_instance_node.global_transform);
-			}
-			math::matrixf DestMatrix(dest_instance_node.global_transform);
-			math::matrixf InverseDestParentMatrix = DestParentMatrix.inverted();
-
-			math::matrixf DestRelativeMatrix = DestMatrix * InverseSourceMatrix;
-			math::matrixf SourceRelativeParentMatrix = SourceParentMatrix * InverseDestParentMatrix;
-
-			//	適応ロックフラグ
-			bool is_lock_scale = false, is_lock_rotation = false, is_lock_translation = false;
-			{
-				//	ボーンマップに無いノードはロック無しとして扱う
-				auto bone_it = convert_data.retarget_profile.bone_map.find(dest_instance_node.name);
-				if (bone_it != convert_data.retarget_profile.bone_map.end())
-				{
-					auto& bone_data = bone_it->second;
-					is_lock_scale = bone_data.is_lock_scale;
-					is_lock_rotation = bone_data.is_lock_rotation;
-					is_lock_translation = bone_data.is_lock_translation;
-				}
-			}
-
-			//	フレーム数分処理
-			std::vector<model_instance::node_animation> nodes;
-			auto& dest_animation_node = dest_animation.nodes[dest_node_index];
-			for (float sampling_time = 0; sampling_time <= source_animation.end_time; sampling_time += data_converter::animation_sampling_rate)
-			{
-				//	全体のアニメーション更新
-				source_model_instance.compute_animation_nodes(nodes, source_animation_index, sampling_time);
-				animation_node_adjust(source_model_instance, nodes);
-				source_model_instance.set_node_poses(nodes);
-				source_model_instance.update_transform(math::transformd::identity());
-
-				//	親の初期行列からの差分を求めて納入
-				math::matrixf LocalMatrix(source_instance_node.local_transform);
-				LocalMatrix = DestRelativeMatrix * LocalMatrix * SourceRelativeParentMatrix;
-
-				math::vector3f Scale, Translation;
-				math::quaternionf Rotation;
-				LocalMatrix.decompose(Scale, Rotation, Translation);
-
-				auto& na = dest_animation_node.nodes.emplace_back();
-				na.time = sampling_time;
-				if (!is_lock_scale)
-					na.scale = Scale.to_float3();
-				else
-					na.scale = dest_animation_nodes[dest_node_index].scale;
-				if (!is_lock_rotation)
-					na.rotation = Rotation.to_float4();
-				else
-					na.rotation = dest_animation_nodes[dest_node_index].rotation;
-				if (!is_lock_translation)
-					na.translation = Translation.to_float3();
-				else
-					na.translation = dest_animation_nodes[dest_node_index].translation;
-			}
-		}
-
-		//	空いている所を埋める
-		for (UINT index = 0; index < dest_animation.nodes.size(); ++index)
-		{
-			auto& animation_node = dest_animation.nodes[index];
-			auto& da = dest_model_instance.get_resource()->get_nodes()[index];
-			animation_node.node_name = da.name;
-			if (!animation_node.nodes.empty())
-				continue;
-
-			auto& na = animation_node.nodes.emplace_back();
-			na.time = 0.0f;
-			na.scale = da.scale;
-			na.rotation = da.rotation;
-			na.translation = da.translation;
-		}
-
-		//	リソースに追加
-		animation_resource.add_animation_data(dest_animation);
-		return true;
-	}
-
 	//	リターゲッティング
 	bool retargeting(animation_resource& animation_resource, const data_converter::gltf::convert_animation_data& convert_data)
 	{
@@ -822,7 +612,7 @@ namespace
 
 		//	リターゲッティング用に存在するノードリスト算出
 		std::vector<std::pair<size_t, size_t>> retarget_node_indices;
-		retarget_node_indices = compute_retarget_node_list(source_model_instance, dest_model_instance, convert_data.retarget_profile);
+		retarget_node_indices = data_converter::retarget::compute_node_list(source_model_instance, dest_model_instance, convert_data.retarget_profile);
 
 		//	アニメーションリターゲッティング
 		auto& source_animations = source_model_instance.get_resource()->get_animations();
@@ -832,12 +622,12 @@ namespace
 			if (source_animation_index == 0)
 				continue;
 
-			normal_retarget(animation_resource,
-							source_model_instance,
-							dest_model_instance,
-							source_animation_index,
-							retarget_node_indices,
-							convert_data);
+			data_converter::retarget::normal_retarget(animation_resource,
+													  source_model_instance,
+													  dest_model_instance,
+													  source_animation_index,
+													  retarget_node_indices,
+													  convert_data.retarget_profile);
 		}
 		return true;
 	}

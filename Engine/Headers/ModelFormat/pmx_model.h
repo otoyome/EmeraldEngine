@@ -264,6 +264,7 @@ public:
 
 	bool add_vmd_animation(const char* motion_name, const char* filepath);
 	bool add_vmd_animation(const char* motion_name, const vmd_loader& loader);
+	bool remove_animation(std::string_view name);
 
 	std::vector<std::string> get_animation_names();
 	animation* search_animation(std::string_view name);

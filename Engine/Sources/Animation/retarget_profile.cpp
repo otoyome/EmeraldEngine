@@ -1,4 +1,5 @@
 #include <cmath>
+#include <cassert>
 
 #include "Animation/retarget_profile.h"
 
@@ -12,7 +13,7 @@
 
 // CEREALバージョン定義
 CEREAL_CLASS_VERSION(retarget_profile::bone_data, 1)
-CEREAL_CLASS_VERSION(retarget_profile, 1)
+CEREAL_CLASS_VERSION(retarget_profile, 2)
 
 template<class Archive>
 void retarget_profile::bone_data::serialize(Archive& archive, int version)
@@ -29,7 +30,18 @@ void retarget_profile::bone_data::serialize(Archive& archive, int version)
 template<class Archive>
 void retarget_profile::serialize(Archive& archive, int version)
 {
-	archive(CEREAL_NVP(bone_map), CEREAL_NVP(base_scaling));
+	switch (version)
+	{
+	case 1:
+		archive(CEREAL_NVP(bone_map), CEREAL_NVP(base_scaling));
+		break;
+	case 2:
+		archive(CEREAL_NVP(bone_map), CEREAL_NVP(base_scaling), CEREAL_NVP(reference_model_path));
+		break;
+	default:
+		assert(!L"retarget_profile unknown version.");
+		break;
+	}
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////

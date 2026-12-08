@@ -949,4 +949,14 @@ bool editor_items::edit_animation_timeline_inspector(std::shared_ptr<context>& c
 	return editor.consume_changed();
 }
 
+void editor_items::release_animation_editors(std::shared_ptr<context>& context)
+{
+	//	タイムラインは表示設定を残したまま、データと選択状態だけ外す
+	if (context->timeline_editor)
+		acquire_editor<animation_timeline_editor>(context->timeline_editor).set_data(nullptr);
+
+	//	補間カーブ編集はデータから作り直すので破棄する
+	context->interpolation_editor.reset();
+}
+
 #endif	//	defined(USE_IMGUI)
