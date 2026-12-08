@@ -33,6 +33,14 @@
 
 #if defined(USE_IMGUI)
 
+namespace
+{
+	//	基準ライティング設定
+	constexpr float GameDirectionalLightIntensity = 100000.0f;	//	平行光源の照度[lx]
+	constexpr int GameDirectionalLightKelvin = 5500;			//	平行光源の色温度
+	constexpr float GameSkyLightIntensity = 5000.0f;			//	スカイライトの強度
+}
+
 edit_model_system::edit_model_system()
 : scene_system()
 {
@@ -59,8 +67,17 @@ bool edit_model_system::initialize_core()
 		//	平行光源生成
 		{
 			directional_light = std::make_shared<directional_light_object>("平行光源");
-			directional_light->set_flag(light::flags::use_shadow, false);
 			register_object(directional_light);
+
+			directional_light->set_world_rotation(math::quaterniond(0.19329000762913077, 0.7305895583788428, -0.2303539685055109, 0.6130374534498688));
+			directional_light->set_flag(light::flags::use_shadow, true);
+			directional_light->set_intensity(GameDirectionalLightIntensity);
+			directional_light->set_color(math::float3(1.0f, 1.0f, 1.0f));
+			if (light_ptr target = directional_light->get_light())
+			{
+				target->set_color_mode(light::color_modes::filter_and_temperature);
+				target->set_kelvin(GameDirectionalLightKelvin);
+			}
 		}
 
 		//	間接光生成
@@ -76,6 +93,9 @@ bool edit_model_system::initialize_core()
 			sky_light->set_lut_ggx_texture(ibl_texture);
 
 			register_object(sky_light);
+
+			sky_light->set_intensity(GameSkyLightIntensity);
+			sky_light->set_color(math::float3(1.0f, 1.0f, 1.0f));
 		}
 	}
 

@@ -96,7 +96,6 @@ DirectLighting integrate_bxdf(in GBufferData gbuffer_data, in LightingData light
                 result.diffuse = lerp(shade_color, base_color, n_dot_l)
                                * lighting_data.shading_attenuation
                                * lighting_data.shadowing_attenuation;
-
             }
             else
             {
@@ -152,20 +151,23 @@ DirectLighting integrate_bxdf(in GBufferData gbuffer_data, in LightingData light
             // 反射ベクトルベースでも良いが、動きが安定しやすいのでハーフベクトルにしておく
             float3 half_vector = normalize(lighting_direction + view_vector);
 
+            //  ローカルライトは少し弱めに
+            float light_color = lighting_data.color * (lighting_data.local_light ? rcp(PI) : 1.0f);
+
             //  各種係数算出
             float n_dot_l   = saturate(dot(normal, lighting_direction));
             float n_dot_v   = saturate(dot(normal, view_vector));
             float n_dot_h   = saturate(dot(normal, half_vector));
 
             //  ベースカラー算出
-            base_color  = apply_light_modifications(base_color, lighting_data.color);
+            base_color  = apply_light_modifications(base_color, light_color);
 
             //  スペキュラ算出
             float3 specular_color;
             {
                 //  ILMのR成分を元にベースカラーを調整して元の色見に近い色を生成。
                 float3  base  = lerp((float3)1.0f, min(base_color.rgb, 1.0f), 0.9f) * ilm_color.r;
-                specular_color = apply_light_modifications(base, lighting_data.color, specular_power);
+                specular_color = apply_light_modifications(base, light_color, specular_power);
             }
 
             //  計算補正
@@ -199,8 +201,6 @@ DirectLighting integrate_bxdf(in GBufferData gbuffer_data, in LightingData light
 
             //  シャドウ判定
             float3 shadow_factor = shading_factor;
-            shadow_factor *= lighting_data.shading_attenuation;
-            //shadow_factor *= lighting_data.shadowing_attenuation;
             shadow_factor *= step(0.9f, lighting_data.shadowing_attenuation);
 
             //  拡散反射光
