@@ -40,6 +40,10 @@ namespace state_graph
 		//	ブレンドポイント追加
 		void add_point(const point& source) { points.emplace_back(source); }
 
+	public:
+		//	このブレンドツリーの影響度計算
+		void compute_weights(float x, float y, std::vector<float>& weights) const;
+
 	private:
 		void compute_weights_1d(float value, std::vector<float>& weights) const;
 		void compute_weights_2d(float x, float y, std::vector<float>& weights) const;

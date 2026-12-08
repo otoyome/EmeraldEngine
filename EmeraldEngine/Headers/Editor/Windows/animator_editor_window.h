@@ -123,6 +123,7 @@ private:	//	表示
 	void imgui_render_edge_inspector(const view_edge& edge);
 	void imgui_render_transition_list(animator_graph_edit::owner_kinds owner, id owner_index);
 	void imgui_render_blend_tree(id state_index);
+	void draw_blend_tree_diagram(id tree_index);
 
 	bool edit_transition(state_graph::data::transition& transition, bool any_state);
 	bool edit_condition(state_graph::data::condition& condition);
@@ -173,6 +174,12 @@ private:
 	bool dirty = false;
 	bool loaded = false;
 	std::weak_ptr<animator::instance> debug_target;	//	表示する実行中のインスタンス
+
+	//	ブレンドツリーの図
+	id blend_preview_tree = invalid_id;						//	図を表示しているブレンドツリー
+	ImVec2 blend_preview = { 0.0f, 0.0f };					//	試す位置 (パラメーターの値)
+	ImVec4 blend_view_range = { -1.0f, -1.0f, 1.0f, 1.0f };	//	表示範囲 (最小X, 最小Y, 最大X, 最大Y)
+	int blend_drag_point = -1;								//	ドラッグ中のポイント (-1: 無し / -2: 試す位置)
 	std::string message;
 
 	//	元に戻す/やり直し (変更前のデータを丸ごと積む)

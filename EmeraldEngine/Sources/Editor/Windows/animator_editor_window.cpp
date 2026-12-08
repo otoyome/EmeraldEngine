@@ -3,6 +3,7 @@
 #if defined(USE_IMGUI)
 #include <algorithm>
 #include <cfloat>
+#include <cmath>
 #include <filesystem>
 
 #include "imgui.h"
@@ -12,6 +13,7 @@
 #include "Core/logger.h"
 #include "Resource/resource_manager.h"
 #include "System/asset_browser.h"
+#include "System/StateGraph/blend_tree.h"
 
 namespace
 {
@@ -803,6 +805,8 @@ void animator_editor_window::imgui_render_blend_tree(id state_index)
 	if (two_dimension && select_float_variable("parameter y", tree.variable_y))
 		notify_changed();
 
+	draw_blend_tree_diagram(tree_index);
+
 	const int column_count = two_dimension ? 4 : 3;
 	if (ImGui::BeginTable("points", column_count, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp))
 	{
@@ -838,7 +842,7 @@ void animator_editor_window::imgui_render_blend_tree(id state_index)
 			}
 
 			ImGui::TableNextColumn();
-			const bool remove = ImGui::SmallButton("x");
+			const bool remove = ImGui::SmallButton("x##remove_point");
 			ImGui::PopID();
 			if (remove)
 			{
@@ -855,6 +859,326 @@ void animator_editor_window::imgui_render_blend_tree(id state_index)
 		tree.points.emplace_back();
 		notify_changed();
 	}
+}
+
+namespace
+{
+	//	ブレンドツリーの図のポイントの色 (順番に使う)
+	constexpr ImU32 blend_point_colors[] =
+	{
+		IM_COL32(86, 156, 214, 255),
+		IM_COL32(220, 140, 70, 255),
+		IM_COL32(120, 200, 120, 255),
+		IM_COL32(200, 110, 190, 255),
+		IM_COL32(220, 200, 90, 255),
+		IM_COL32(110, 200, 210, 255),
+	};
+
+	//	ポイントの色 (alpha は 0?255)
+	ImU32 get_blend_point_color(size_t index, int alpha)
+	{
+		const ImU32 color = blend_point_colors[index % std::size(blend_point_colors)];
+		return (color & ~IM_COL32_A_MASK) | (static_cast<ImU32>(std::clamp(alpha, 0, 255)) << IM_COL32_A_SHIFT);
+	}
+
+	constexpr int blend_drag_none = -1;		//	ドラッグしていない
+	constexpr int blend_drag_preview = -2;	//	試す位置をドラッグ中
+}
+
+void animator_editor_window::draw_blend_tree_diagram(id tree_index)
+{
+	data& graph = editing.graph;
+	if (tree_index >= graph.blend_trees.size())
+		return;
+
+	data::blend_tree& tree = graph.blend_trees[tree_index];
+	const bool two_dimension = tree.type == data::blend_types::dimension2;
+
+	//	別のブレンドツリーに切り替わったら試す位置を戻す
+	if (blend_preview_tree != tree_index)
+	{
+		blend_preview_tree = tree_index;
+		blend_preview = ImVec2(0.0f, 0.0f);
+		blend_drag_point = blend_drag_none;
+	}
+
+	//	図の領域
+	const float line_height = ImGui::GetTextLineHeight();
+	const float width = (std::max)(ImGui::GetContentRegionAvail().x, 120.0f);
+	const float height = two_dimension ? (std::min)(width, 300.0f) : 70.0f + line_height * 2.0f;
+	const ImVec2 origin = ImGui::GetCursorScreenPos();
+	const ImVec2 corner(origin.x + width, origin.y + height);
+	ImGui::InvisibleButton("##blend_diagram", ImVec2(width, height));
+	const bool hovered = ImGui::IsItemHovered();
+	const bool active = ImGui::IsItemActive();
+	const bool activated = ImGui::IsItemActivated();
+
+	//	表示範囲はポイントから決める (ポイントをドラッグしている間は固定して、図が動かないようにする)
+	if (blend_drag_point < 0)
+	{
+		ImVec4 range(FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX);
+		for (const data::blend_point& point : tree.points)
+		{
+			range.x = (std::min)(range.x, point.position.x);
+			range.y = (std::min)(range.y, point.position.y);
+			range.z = (std::max)(range.z, point.position.x);
+			range.w = (std::max)(range.w, point.position.y);
+		}
+		if (tree.points.empty())
+			range = ImVec4(-1.0f, -1.0f, 1.0f, 1.0f);
+		blend_view_range = range;
+	}
+
+	//	値の範囲と描く範囲
+	ImVec2 view_min;
+	ImVec2 view_max;
+	ImVec2 plot_min;
+	ImVec2 plot_max;
+	if (two_dimension)
+	{
+		//	2D は縦横同じ縮尺にして、ポイントが全部入る正方形にする
+		const float center_x = (blend_view_range.x + blend_view_range.z) * 0.5f;
+		const float center_y = (blend_view_range.y + blend_view_range.w) * 0.5f;
+		float half = (std::max)(blend_view_range.z - blend_view_range.x, blend_view_range.w - blend_view_range.y) * 0.5f;
+		if (half < 0.001f)
+			half = 1.0f;
+		half *= 1.2f;
+		view_min = ImVec2(center_x - half, center_y - half);
+		view_max = ImVec2(center_x + half, center_y + half);
+
+		const float side = (std::min)(width, height) - 16.0f;
+		plot_min = ImVec2(origin.x + (width - side) * 0.5f, origin.y + (height - side) * 0.5f);
+		plot_max = ImVec2(plot_min.x + side, plot_min.y + side);
+	}
+	else
+	{
+		//	1D は横が値、縦が影響度 (下が 0、上が 1)
+		float min_x = blend_view_range.x;
+		float max_x = blend_view_range.z;
+		if (max_x - min_x < 0.001f)
+		{
+			min_x -= 0.5f;
+			max_x += 0.5f;
+		}
+		const float margin = (max_x - min_x) * 0.08f;
+		view_min = ImVec2(min_x - margin, 0.0f);
+		view_max = ImVec2(max_x + margin, 1.0f);
+
+		plot_min = ImVec2(origin.x + 8.0f, origin.y + 10.0f);
+		plot_max = ImVec2(corner.x - 8.0f, origin.y + 70.0f);
+	}
+
+	const auto to_screen = [&](float x, float y)
+	{
+		const float u = (x - view_min.x) / (view_max.x - view_min.x);
+		const float v = (y - view_min.y) / (view_max.y - view_min.y);
+		return ImVec2(plot_min.x + u * (plot_max.x - plot_min.x), plot_max.y - v * (plot_max.y - plot_min.y));
+	};
+	const auto from_screen = [&](const ImVec2& position)
+	{
+		const float u = (position.x - plot_min.x) / (plot_max.x - plot_min.x);
+		const float v = (plot_max.y - position.y) / (plot_max.y - plot_min.y);
+		return ImVec2(view_min.x + u * (view_max.x - view_min.x), view_min.y + v * (view_max.y - view_min.y));
+	};
+	const auto get_marker = [&](const data::blend_point& point)
+	{
+		return two_dimension ? to_screen(point.position.x, point.position.y) : to_screen(point.position.x, 1.0f);
+	};
+
+	//	カーソルの下のポイント
+	const ImVec2 mouse = ImGui::GetIO().MousePos;
+	int hovered_point = blend_drag_none;
+	if (hovered)
+	{
+		float nearest = 8.0f * 8.0f;
+		for (size_t index = 0; index < tree.points.size(); ++index)
+		{
+			const ImVec2 marker = get_marker(tree.points[index]);
+			const float distance = (marker.x - mouse.x) * (marker.x - mouse.x) + (marker.y - mouse.y) * (marker.y - mouse.y);
+			if (distance < nearest)
+			{
+				nearest = distance;
+				hovered_point = static_cast<int>(index);
+			}
+		}
+	}
+
+	//	ポイントを掴んだらポイントを動かし、何も無い所を掴んだら試す位置を動かす
+	if (activated)
+		blend_drag_point = hovered_point >= 0 ? hovered_point : blend_drag_preview;
+	if (active)
+	{
+		const ImVec2 value = from_screen(mouse);
+		if (blend_drag_point >= 0 && blend_drag_point < static_cast<int>(tree.points.size()))
+		{
+			data::blend_point& point = tree.points[blend_drag_point];
+			const float x = std::round(value.x * 100.0f) / 100.0f;
+			const float y = two_dimension ? std::round(value.y * 100.0f) / 100.0f : point.position.y;
+			if (point.position.x != x || point.position.y != y)
+			{
+				point.position.x = x;
+				point.position.y = y;
+				notify_changed();
+			}
+		}
+		else if (blend_drag_point == blend_drag_preview)
+		{
+			blend_preview.x = std::clamp(value.x, view_min.x, view_max.x);
+			if (two_dimension)
+				blend_preview.y = std::clamp(value.y, view_min.y, view_max.y);
+		}
+	}
+	else
+	{
+		blend_drag_point = blend_drag_none;
+	}
+
+	//	試す位置での各ポイントの影響度 (実行時と同じ計算)
+	state_graph::blend_tree preview_tree(tree.type, std::string_view(), std::string_view());
+	for (const data::blend_point& point : tree.points)
+		preview_tree.add_point({ point.name, point.position });
+	std::vector<float> weights;
+	preview_tree.compute_weights(blend_preview.x, blend_preview.y, weights);
+
+	//	背景
+	ImDrawList* draw_list = ImGui::GetWindowDrawList();
+	draw_list->AddRectFilled(origin, corner, IM_COL32(28, 28, 32, 255), 4.0f);
+	draw_list->AddRect(origin, corner, IM_COL32(70, 70, 80, 255), 4.0f);
+	draw_list->PushClipRect(origin, corner, true);
+
+	const ImU32 preview_color = IM_COL32(230, 70, 70, 255);
+	const ImU32 live_color = IM_COL32(80, 220, 120, 255);
+	const ImU32 text_color = ImGui::GetColorU32(ImGuiCol_Text);
+
+	if (two_dimension)
+	{
+		//	枠と 0 の軸
+		draw_list->AddRect(plot_min, plot_max, IM_COL32(60, 60, 70, 255));
+		if (view_min.x < 0.0f && view_max.x > 0.0f)
+			draw_list->AddLine(to_screen(0.0f, view_min.y), to_screen(0.0f, view_max.y), IM_COL32(70, 70, 85, 255));
+		if (view_min.y < 0.0f && view_max.y > 0.0f)
+			draw_list->AddLine(to_screen(view_min.x, 0.0f), to_screen(view_max.x, 0.0f), IM_COL32(70, 70, 85, 255));
+
+		//	ポイント (影響度が大きいほど円が大きい)
+		for (size_t index = 0; index < tree.points.size(); ++index)
+		{
+			const data::blend_point& point = tree.points[index];
+			const ImVec2 marker = get_marker(point);
+			const float weight = index < weights.size() ? weights[index] : 0.0f;
+			if (weight > 0.0f)
+				draw_list->AddCircleFilled(marker, 4.0f + weight * 18.0f, get_blend_point_color(index, 70));
+
+			const bool highlight = static_cast<int>(index) == hovered_point || static_cast<int>(index) == blend_drag_point;
+			const float size = highlight ? 6.0f : 4.5f;
+			draw_list->AddQuadFilled(ImVec2(marker.x, marker.y - size), ImVec2(marker.x + size, marker.y), ImVec2(marker.x, marker.y + size), ImVec2(marker.x - size, marker.y), get_blend_point_color(index, 255));
+
+			char label[160];
+			sprintf_s(label, "%s %.2f", to_utf8(point.name).c_str(), weight);
+			draw_list->AddText(ImVec2(marker.x + 8.0f, marker.y - line_height * 0.5f), text_color, label);
+		}
+
+		//	試す位置
+		const ImVec2 preview = to_screen(blend_preview.x, blend_preview.y);
+		draw_list->AddCircleFilled(preview, 5.0f, preview_color);
+		draw_list->AddCircle(preview, 5.0f, IM_COL32(255, 255, 255, 200));
+	}
+	else
+	{
+		//	ポイントを値の順に並べて、隣のポイントまでの三角形で影響範囲を描く (両端は外側まで 1 のまま)
+		std::vector<size_t> order(tree.points.size());
+		for (size_t index = 0; index < order.size(); ++index)
+			order[index] = index;
+		std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return tree.points[a].position.x < tree.points[b].position.x; });
+
+		for (size_t rank = 0; rank < order.size(); ++rank)
+		{
+			const size_t index = order[rank];
+			const float x = tree.points[index].position.x;
+			const float weight = index < weights.size() ? weights[index] : 0.0f;
+
+			ImVec2 shape[5];
+			int count = 0;
+			if (rank == 0)
+			{
+				shape[count++] = to_screen(view_min.x, 0.0f);
+				shape[count++] = to_screen(view_min.x, 1.0f);
+			}
+			else
+			{
+				shape[count++] = to_screen(tree.points[order[rank - 1]].position.x, 0.0f);
+			}
+			shape[count++] = to_screen(x, 1.0f);
+			if (rank + 1 == order.size())
+			{
+				shape[count++] = to_screen(view_max.x, 1.0f);
+				shape[count++] = to_screen(view_max.x, 0.0f);
+			}
+			else
+			{
+				shape[count++] = to_screen(tree.points[order[rank + 1]].position.x, 0.0f);
+			}
+			draw_list->AddConvexPolyFilled(shape, count, get_blend_point_color(index, 35 + static_cast<int>(weight * 90.0f)));
+			draw_list->AddPolyline(shape, count, get_blend_point_color(index, 255), ImDrawFlags_None, 1.5f);
+		}
+
+		//	ポイントの印と名前 (重ならないように 2 段に分ける)
+		for (size_t rank = 0; rank < order.size(); ++rank)
+		{
+			const size_t index = order[rank];
+			const data::blend_point& point = tree.points[index];
+			const ImVec2 marker = get_marker(point);
+			const bool highlight = static_cast<int>(index) == hovered_point || static_cast<int>(index) == blend_drag_point;
+			const float size = highlight ? 6.0f : 4.5f;
+			draw_list->AddQuadFilled(ImVec2(marker.x, marker.y - size), ImVec2(marker.x + size, marker.y), ImVec2(marker.x, marker.y + size), ImVec2(marker.x - size, marker.y), get_blend_point_color(index, 255));
+
+			char label[160];
+			sprintf_s(label, "%s %.2f", to_utf8(point.name).c_str(), index < weights.size() ? weights[index] : 0.0f);
+			const float text_width = ImGui::CalcTextSize(label).x;
+			const float text_y = plot_max.y + 2.0f + line_height * static_cast<float>(rank % 2);
+			draw_list->AddText(ImVec2(marker.x - text_width * 0.5f, text_y), get_blend_point_color(index, 255), label);
+		}
+
+		//	試す位置
+		const ImVec2 top = to_screen(blend_preview.x, 1.0f);
+		const ImVec2 bottom = to_screen(blend_preview.x, 0.0f);
+		draw_list->AddLine(ImVec2(top.x, plot_min.y - 6.0f), bottom, preview_color, 2.0f);
+		draw_list->AddTriangleFilled(ImVec2(bottom.x - 5.0f, bottom.y + 6.0f), ImVec2(bottom.x + 5.0f, bottom.y + 6.0f), bottom, preview_color);
+	}
+
+	//	実行中のインスタンスがあれば、その値の位置を緑で出す
+	if (const animator::instance_ptr debug = debug_target.lock())
+	{
+		const state_graph::variable_container& variables = debug->get_variables();
+		const float* live_x = tree.variable_x.empty() ? nullptr : variables.get<float>(core::generate_hash(tree.variable_x));
+		const float* live_y = tree.variable_y.empty() ? nullptr : variables.get<float>(core::generate_hash(tree.variable_y));
+		if (live_x && two_dimension)
+		{
+			const ImVec2 live = to_screen(*live_x, live_y ? *live_y : 0.0f);
+			draw_list->AddCircle(live, 8.0f, live_color, 0, 2.0f);
+		}
+		else if (live_x)
+		{
+			const ImVec2 top = to_screen(*live_x, 1.0f);
+			const ImVec2 bottom = to_screen(*live_x, 0.0f);
+			draw_list->AddLine(ImVec2(top.x, plot_min.y - 6.0f), bottom, live_color, 2.0f);
+		}
+	}
+	draw_list->PopClipRect();
+
+	//	ポイントの位置を出す
+	if (hovered_point >= 0 && !active)
+	{
+		const data::blend_point& point = tree.points[hovered_point];
+		if (two_dimension)
+			ImGui::SetTooltip("%s (%.2f, %.2f)", to_utf8(point.name).c_str(), point.position.x, point.position.y);
+		else
+			ImGui::SetTooltip("%s (%.2f)", to_utf8(point.name).c_str(), point.position.x);
+	}
+
+	if (two_dimension)
+		ImGui::TextDisabled("preview (%.2f, %.2f)  drag: point = move / empty = preview", blend_preview.x, blend_preview.y);
+	else
+		ImGui::TextDisabled("preview %.2f  drag: point = move / empty = preview", blend_preview.x);
 }
 
 void animator_editor_window::imgui_render_machine_inspector(id machine_index)

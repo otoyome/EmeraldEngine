@@ -21,20 +21,8 @@ void state_graph::blend_tree::evaluate(const variable_container& variables, floa
 	const float* y = variables.get<float>(variable_y);
 
 	//	各ポイントごとの影響度を算出
-	std::vector<float> weights(points.size(), 0.0f);
-	switch (type)
-	{
-		case data::blend_types::dimension1:
-		{
-			compute_weights_1d(x ? *x : 0.0f, weights);
-			break;
-		}
-		case data::blend_types::dimension2:
-		{
-			compute_weights_2d(x ? *x : 0.0f, y ? *y : 0.0f, weights);
-			break;
-		}
-	}
+	std::vector<float> weights;
+	compute_weights(x ? *x : 0.0f, y ? *y : 0.0f, weights);
 
 	//	影響度のあるポイントのみ渡す
 	for (size_t index = 0; index < points.size(); ++index)
@@ -44,6 +32,27 @@ void state_graph::blend_tree::evaluate(const variable_container& variables, floa
 			continue;
 
 		out.push_back({ points[index].name, point_weight });
+	}
+}
+
+void state_graph::blend_tree::compute_weights(float x, float y, std::vector<float>& weights) const
+{
+	weights.assign(points.size(), 0.0f);
+	if (points.empty())
+		return;
+
+	switch (type)
+	{
+		case data::blend_types::dimension1:
+		{
+			compute_weights_1d(x, weights);
+			break;
+		}
+		case data::blend_types::dimension2:
+		{
+			compute_weights_2d(x, y, weights);
+			break;
+		}
 	}
 }
 
