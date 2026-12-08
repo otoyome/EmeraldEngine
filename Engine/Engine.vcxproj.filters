@@ -1150,6 +1150,9 @@
     <None Include="..\EngineAssets\EngineShader\Common\lights.hlsli">
       <Filter>EngineShader\Common</Filter>
     </None>
+    <None Include="..\EngineAssets\EngineShader\Common\pack_functions.hlsli">
+      <Filter>EngineShader\Common</Filter>
+    </None>
     <None Include="..\EngineAssets\EngineShader\Common\scene_constant_buffer.hlsli">
       <Filter>EngineShader\Common</Filter>
     </None>
@@ -1340,6 +1343,9 @@
       <Filter>EngineShader\DeferredRendering</Filter>
     </None>
     <None Include="..\EngineAssets\EngineShader\DeferredRendering\shading_models.hlsli">
+      <Filter>EngineShader\DeferredRendering</Filter>
+    </None>
+    <None Include="..\EngineAssets\EngineShader\DeferredRendering\toon_shadow_map.hlsli">
       <Filter>EngineShader\DeferredRendering</Filter>
     </None>
     <None Include="..\EngineAssets\EngineShader\FullscreenQuad\bilateral_upscaling_ps.hlsl">

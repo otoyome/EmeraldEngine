@@ -834,6 +834,7 @@
     <None Include="..\EngineAssets\EngineShader\Common\common_post_process.hlsli" />
     <None Include="..\EngineAssets\EngineShader\Common\filter_functions.hlsli" />
     <None Include="..\EngineAssets\EngineShader\Common\lights.hlsli" />
+    <None Include="..\EngineAssets\EngineShader\Common\pack_functions.hlsli" />
     <None Include="..\EngineAssets\EngineShader\Common\scene_constant_buffer.hlsli" />
     <None Include="..\EngineAssets\EngineShader\Common\shading_functions.hlsli" />
     <None Include="..\EngineAssets\EngineShader\Common\shadow_map.hlsli" />
@@ -876,6 +877,7 @@
     <None Include="..\EngineAssets\EngineShader\DeferredRendering\deferred_rendering.hlsli" />
     <None Include="..\EngineAssets\EngineShader\DeferredRendering\gbuffer.hlsli" />
     <None Include="..\EngineAssets\EngineShader\DeferredRendering\shading_models.hlsli" />
+    <None Include="..\EngineAssets\EngineShader\DeferredRendering\toon_shadow_map.hlsli" />
     <None Include="..\EngineAssets\EngineShader\FullscreenQuad\bilateral_upscaling_ps.hlsl" />
     <None Include="..\EngineAssets\EngineShader\FullscreenQuad\fullscreen_quad.hlsli" />
     <None Include="..\EngineAssets\EngineShader\GeometricPrimitive\debug_draw_line.hlsli" />

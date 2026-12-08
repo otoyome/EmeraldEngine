@@ -7,7 +7,7 @@
 float3 toon_shadowmap_fetch(int index, float3 texcoord)
 {
     float3 texcoordUVW = float3(texcoord.xy, index + shadow_slice_offset);
-    float depth = shadow_maps.Sample(shadow_maps_sampler_state, texcoordUVW).r;
+    float depth = shadow_maps.SampleLevel(shadow_maps_sampler_state, texcoordUVW, 0).r;
     float factor = step(depth - shadow_map_constant_bias, texcoord.z);
     return lerp(shadow_attenuation, float3(1.0f, 1.0f, 1.0f), factor);
 }
