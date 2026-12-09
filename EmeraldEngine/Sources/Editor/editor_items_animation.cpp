@@ -9,6 +9,9 @@
 
 namespace
 {
+	//	終端時間の下限
+	constexpr float minimum_end_time = 0.0001f;
+
 	//	context が保持する具象エディターを遅延生成して取得するヘルパー。
 	template<class editor_type>
 	editor_type& acquire_editor(std::unique_ptr<editor_items::ibase_editor>& holder)
@@ -352,7 +355,7 @@ namespace
 				//	タイムラインで変えた長さを end time へ反映
 				if (end_frame != end_frame_before)
 				{
-					animation_data->end_time = calculate_second(end_frame);
+					animation_data->end_time = std::max(calculate_second(end_frame), minimum_end_time);
 					cached_end_time = animation_data->end_time;
 					changed = true;
 				}
@@ -519,8 +522,11 @@ namespace
 		void render_compact_toolbar()
 		{
 			ImGui::SetNextItemWidth(100.0f);
-			if (ImGui::DragFloat("end time", &animation_data->end_time, system_units::convert_fps_to_sec(1.0f), system_units::convert_fps_to_sec(1.0f), FLT_MAX))
+			if (ImGui::DragFloat("end time", &animation_data->end_time, system_units::convert_fps_to_sec(1.0f), minimum_end_time, FLT_MAX))
+			{
+				animation_data->end_time = std::max(animation_data->end_time, minimum_end_time);
 				changed = true;
+			}
 			ImGui::SameLine();
 			render_fps_controls();
 			ImGui::SameLine();
@@ -874,7 +880,11 @@ bool editor_items::edit_animation_data(std::shared_ptr<context>& context, animat
 
 	//	終端時間
 	{
-		changed |= ImGui::DragFloat("end time", &animation_data.end_time, system_units::convert_fps_to_sec(1.0f), system_units::convert_fps_to_sec(1.0f), FLT_MAX);
+		if (ImGui::DragFloat("end time", &animation_data.end_time, system_units::convert_fps_to_sec(1.0f), minimum_end_time, FLT_MAX))
+		{
+			animation_data.end_time = std::max(animation_data.end_time, minimum_end_time);
+			changed = true;
+		}
 	}
 
 	//	ルートモーション関係

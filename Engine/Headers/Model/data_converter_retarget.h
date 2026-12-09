@@ -21,7 +21,7 @@ namespace data_converter
 							 const node_pair_list& retarget_node_indices,
 							 const retarget_profile& profile);
 
-		//	ワールド回転差分によるリターゲット
+		//	グローバル回転差分によるリターゲット
 		bool global_retarget(animation_resource& animation_resource,
 							 model_instance& source_model_instance,
 							 model_instance& dest_model_instance,

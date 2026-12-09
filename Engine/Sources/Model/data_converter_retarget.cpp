@@ -57,7 +57,6 @@ namespace
 	}
 }
 
-//	リターゲッティング用にノードリストを生成
 data_converter::retarget::node_pair_list data_converter::retarget::compute_node_list(model_instance& source_model_instance, model_instance& dest_model_instance, const retarget_profile& retarget_profile)
 {
 	std::vector<std::pair<size_t, size_t>> node_lists;
@@ -88,7 +87,6 @@ data_converter::retarget::node_pair_list data_converter::retarget::compute_node_
 	return node_lists;
 }
 
-//	通常リターゲッティング
 bool data_converter::retarget::normal_retarget(animation_resource& animation_resource,
 											   model_instance& source_model_instance,
 											   model_instance& dest_model_instance,
@@ -218,7 +216,6 @@ bool data_converter::retarget::normal_retarget(animation_resource& animation_res
 	return true;
 }
 
-//	ワールド回転差分によるリターゲット
 bool data_converter::retarget::global_retarget(animation_resource& animation_resource,
 											   model_instance& source_model_instance,
 											   model_instance& dest_model_instance,
@@ -270,7 +267,7 @@ bool data_converter::retarget::global_retarget(animation_resource& animation_res
 		is_apply_translation[index] = !has_mapped_ancestor[index] && !is_lock_translation;
 	}
 
-	//	ソースの初期グローバル行列(補正込み)
+	//	ソースの初期グローバル行列
 	std::vector<math::matrixf> source_rest_global;
 	{
 		auto& source_resource_nodes = source_model_instance.get_resource()->get_nodes();
@@ -288,6 +285,24 @@ bool data_converter::retarget::global_retarget(animation_resource& animation_res
 		source_rest_global.reserve(source_model_instance.get_nodes().size());
 		for (auto& node : source_model_instance.get_nodes())
 			source_rest_global.emplace_back(math::matrixf(node.global_transform));
+	}
+
+	//	移動を適用するノードは、初期姿勢の高さの比で移動量を合わせる(体格差で足が滑らない様に)
+	std::vector<float> translation_scale(dest_node_count, 1.0f);
+	for (size_t index = 0; index < dest_node_count; ++index)
+	{
+		const size_t source_index = source_index_map[index];
+		if (!is_apply_translation[index] || source_index == model_resource::invalid_id)
+			continue;
+
+		math::vector3f scale, source_rest_translation, dest_rest_translation;
+		math::quaternionf rotation;
+		source_rest_global[source_index].decompose(scale, rotation, source_rest_translation);
+		dest_rest_global[index].decompose(scale, rotation, dest_rest_translation);
+
+		constexpr float MinHeight = 1.0e-4f;
+		if (source_rest_translation.y > MinHeight && dest_rest_translation.y > MinHeight)
+			translation_scale[index] = dest_rest_translation.y / source_rest_translation.y;
 	}
 
 	animation::data dest_animation;
@@ -331,7 +346,7 @@ bool data_converter::retarget::global_retarget(animation_resource& animation_res
 			//	ソースのワールド空間での回転変化量を、出力先の初期姿勢に掛ける
 			const math::matrixf delta_rotation = math::matrixf::rotation_quaternion(source_rest_rotation).inverted() * math::matrixf::rotation_quaternion(source_rotation);
 			const math::matrixf global_rotation = math::matrixf::rotation_quaternion(dest_rest_rotation) * delta_rotation;
-			const math::vector3f global_translation = dest_rest_translation + (source_translation - source_rest_translation);
+			const math::vector3f global_translation = dest_rest_translation + (source_translation - source_rest_translation) * translation_scale[index];
 
 			const math::matrixf global_matrix = math::matrixf::scaling(dest_rest_scale.x, dest_rest_scale.y, dest_rest_scale.z) * global_rotation * math::matrixf::translation(global_translation);
 			const math::matrixf local_matrix = global_matrix * parent_global.inverted();

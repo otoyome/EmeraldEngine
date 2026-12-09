@@ -2,6 +2,7 @@
 
 #if defined(USE_IMGUI)
 #include "imgui.h"
+#include "Core/charset.h"
 
 void log_window::render_window(std::shared_ptr<editor_items::context>& /*context*/, bool& open)
 {
@@ -18,7 +19,7 @@ void log_window::render_window(std::shared_ptr<editor_items::context>& /*context
 				display_log_category = static_cast<core::logger::categorys>(category);
 			}
 			ImGui::SameLine();
-			static core::cache_string orders[] = {"ç~èá", "è∏èá"};
+			static const std::string orders[] = { core::convert_shift_jis_to_utf8("ç~èá"), core::convert_shift_jis_to_utf8("è∏èá") };
 			if (ImGui::Button(is_log_descending_order ? orders[0].c_str() : orders[1].c_str()))
 				is_log_descending_order = !is_log_descending_order;
 		}

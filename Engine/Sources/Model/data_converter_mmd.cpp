@@ -9,6 +9,8 @@
 
 #if defined(USE_IMGUI)
 
+#include <algorithm>
+#include <fstream>
 #include <unordered_map>
 
 #include "Texture/texture_importer.h"
@@ -123,12 +125,72 @@ namespace
 		return data_converter::mmd::load_pmx_model(path);
 	}
 
+	//	MMDの「すべての親」ボーン名
+	constexpr std::string_view MotherBoneName = "すべての親";
+
+	//	VMDファイルを読み込む
+	bool load_vmd(vmd_loader& loader, const std::filesystem::path& path)
+	{
+		std::ifstream read_file(path, std::ios::in | std::ios::binary);
+		if (!read_file)
+			return false;
+
+		std::string file_buffer((std::istreambuf_iterator<char>(read_file)), std::istreambuf_iterator<char>());
+		return loader.load(file_buffer.data(), static_cast<unsigned int>(file_buffer.size()));
+	}
+
+	//	VMDから指定ボーンのキーを時間順で取り出す
+	std::vector<pmx_model::node_animation> extract_vmd_bone_keys(const vmd_loader& loader, std::string_view bone_name)
+	{
+		std::vector<pmx_model::node_animation> keys;
+		for (auto& bone_frame : loader.get_bone())
+		{
+			if (bone_frame.name != bone_name)
+				continue;
+
+			auto& key = keys.emplace_back();
+			key.time = bone_frame.frame / NormalizedFrameForVMD;
+			key.rotation = math::quaternionf(bone_frame.rotation).normalized().to_float4();
+			key.translation = bone_frame.position;
+		}
+		std::sort(keys.begin(), keys.end(), [](const pmx_model::node_animation& l, const pmx_model::node_animation& r) { return l.time < r.time; });
+		return keys;
+	}
+
+	//	キーを線形補間した行列(PMX側の補間に合わせ、範囲外は端のキー)
+	math::matrixf sample_vmd_bone_keys(const std::vector<pmx_model::node_animation>& keys, float time)
+	{
+		math::quaternionf rotation(keys.front().rotation);
+		math::vector3f translation(keys.front().translation);
+		for (size_t index = 0; index + 1 < keys.size(); ++index)
+		{
+			auto& key0 = keys[index];
+			auto& key1 = keys[index + 1];
+			if (time < key0.time)
+				break;
+			if (time >= key1.time)
+			{
+				rotation = math::quaternionf(key1.rotation);
+				translation = math::vector3f(key1.translation);
+				continue;
+			}
+			const float rate = (time - key0.time) / (key1.time - key0.time);
+			rotation = math::slerp(math::quaternionf(key0.rotation), math::quaternionf(key1.rotation), rate).normalized();
+			translation = math::lerp(math::vector3f(key0.translation), math::vector3f(key1.translation), rate);
+			break;
+		}
+		return math::matrixf::rotation_quaternion(rotation) * math::matrixf::translation(translation);
+	}
+
 	//	VMDをPMX上で計算(IK・付与解決)し、ルートノード + ボーンのアニメーションに焼き込む
 	bool bake_vmd(animation::data& animation, pmx_model& model, std::string_view vmd_path, std::string_view root_name)
 	{
 		const std::filesystem::path path(vmd_path);
 		const std::string motion_name = path.stem().string();
-		if (!model.add_vmd_animation(motion_name.c_str(), path.string().c_str()))
+
+		//	「すべての親」のキーを取り出す為、VMDはここで読み込む
+		vmd_loader loader;
+		if (!::load_vmd(loader, path) || !model.add_vmd_animation(motion_name.c_str(), loader))
 			return false;
 
 		const auto* pmx_animation = model.search_animation(motion_name);
@@ -140,21 +202,31 @@ namespace
 		animation.nodes.clear();
 		animation.nodes.reserve(model.get_nodes().size() + 1);
 
+		//	PMXに「すべての親」が無ければ、VMDのキーをルートノードに焼き込む
+		std::vector<pmx_model::node_animation> mother_keys;
+		if (!model.search_node(MotherBoneName))
+			mother_keys = ::extract_vmd_bone_keys(loader, MotherBoneName);
+
 		//	ルートノード登録
+		const math::matrixf root_matrix = math::matrixf::scaling(ScaleFactorForMMDtoEMO, ScaleFactorForMMDtoEMO, ScaleFactorForMMDtoEMO)
+			* math::matrixf::rotation_quaternion(math::quaternionf::rotation_xyz(RotationFactorForMMDtoEMO.x, RotationFactorForMMDtoEMO.y, RotationFactorForMMDtoEMO.z));
+		animation.nodes.emplace_back().node_name = std::string(root_name);
+		auto add_root_key = [&](float time)
 		{
-			const math::float4 root_rotation = math::quaternionf::rotation_xyz(RotationFactorForMMDtoEMO.x, RotationFactorForMMDtoEMO.y, RotationFactorForMMDtoEMO.z).to_float4();
-			auto& aa = animation.nodes.emplace_back();
-			aa.node_name = std::string(root_name);
-			for (const float time : { 0.0f, animation.end_time })
-			{
-				auto& key = aa.nodes.emplace_back();
-				key.time = time;
-				key.scale.x = ScaleFactorForMMDtoEMO;
-				key.scale.y = ScaleFactorForMMDtoEMO;
-				key.scale.z = ScaleFactorForMMDtoEMO;
-				key.rotation = root_rotation;
-			}
-		}
+			math::matrixf matrix = root_matrix;
+			if (!mother_keys.empty())
+				matrix = ::sample_vmd_bone_keys(mother_keys, time) * root_matrix;
+
+			math::vector3f scale, translation;
+			math::quaternionf rotation;
+			matrix.decompose(scale, rotation, translation);
+
+			auto& key = animation.nodes[0].nodes.emplace_back();
+			key.time = time;
+			key.scale = scale.to_float3();
+			key.rotation = rotation.normalized().to_float4();
+			key.translation = translation.to_float3();
+		};
 
 		//	ボーン分のノードを登録
 		for (auto& pmx_node : model.get_nodes())
@@ -163,6 +235,10 @@ namespace
 		std::vector<pmx_model::node_animation_data> node_datas;
 		auto sample = [&](float sampling_time)
 		{
+			//	「すべての親」がある時はルートもフレーム毎に焼き込む
+			if (!mother_keys.empty())
+				add_root_key(sampling_time);
+
 			model.compute_animation(motion_name, sampling_time, node_datas);
 			for (size_t node_index = 0; node_index < node_datas.size(); ++node_index)
 			{
@@ -178,6 +254,13 @@ namespace
 			sample(sampling_time);
 		if (sampling_time > animation.end_time)
 			sample(animation.end_time);
+
+		//	「すべての親」が無い時は今まで通り先頭と末尾のみ
+		if (mother_keys.empty())
+		{
+			add_root_key(0.0f);
+			add_root_key(animation.end_time);
+		}
 
 		//	キャッシュされたモデルにアニメーションを残さない
 		model.remove_animation(motion_name);
