@@ -178,6 +178,7 @@ bool data_converter::retarget::normal_retarget(animation_resource& animation_res
 			math::quaternionf Rotation;
 			LocalMatrix.decompose(Scale, Rotation, Translation);
 
+			//	ロックされた要素は初期姿勢の値を使う
 			auto& na = dest_animation_node.nodes.emplace_back();
 			na.time = sampling_time;
 			if (!is_lock_scale)
@@ -195,7 +196,7 @@ bool data_converter::retarget::normal_retarget(animation_resource& animation_res
 		}
 	}
 
-	//	空いている所を埋める
+	//	対応ノードが無かったノードは初期姿勢のキーを置く
 	for (UINT index = 0; index < dest_animation.nodes.size(); ++index)
 	{
 		auto& animation_node = dest_animation.nodes[index];
@@ -231,7 +232,7 @@ bool data_converter::retarget::global_retarget(animation_resource& animation_res
 	auto& dest_resource_nodes = dest_model_instance.get_resource()->get_nodes();
 	const size_t dest_node_count = dest_resource_nodes.size();
 
-	//	出力先ノード > ソースノード
+	//	出力先ノード番号から対応するソースノード番号を引く表。親の無いノードは対象外
 	std::vector<size_t> source_index_map(dest_node_count, model_resource::invalid_id);
 	for (auto& retarget_node_index : retarget_node_indices)
 	{
@@ -240,7 +241,8 @@ bool data_converter::retarget::global_retarget(animation_resource& animation_res
 		source_index_map[retarget_node_index.first] = retarget_node_index.second;
 	}
 
-	//	出力先の初期行列、移動を適用するノード判定
+	//	リソースの初期姿勢から親順にグローバル行列を作り、祖先に対応ノードがあるかを調べる
+	//	祖先に対応ノードが無く、移動ロックも無いノードだけ移動を適用する
 	std::vector<math::matrixf> dest_rest_local(dest_node_count), dest_rest_global(dest_node_count);
 	std::vector<bool> has_mapped_ancestor(dest_node_count, false);
 	std::vector<bool> is_lock_rotation(dest_node_count, false);
@@ -314,6 +316,7 @@ bool data_converter::retarget::global_retarget(animation_resource& animation_res
 
 	std::vector<model_instance::node_animation> source_nodes;
 	std::vector<math::matrixf> dest_global(dest_node_count);
+	//	ソースの現在のグローバル行列を求め、出力先の全ノードのキーを追加
 	auto sample = [&](float sampling_time)
 	{
 		source_model_instance.compute_animation_nodes(source_nodes, source_animation_index, sampling_time);
@@ -348,6 +351,7 @@ bool data_converter::retarget::global_retarget(animation_resource& animation_res
 			const math::matrixf global_rotation = math::matrixf::rotation_quaternion(dest_rest_rotation) * delta_rotation;
 			const math::vector3f global_translation = dest_rest_translation + (source_translation - source_rest_translation) * translation_scale[index];
 
+			//	組み立てたグローバル行列を、出力先の親の現在のグローバル行列でローカルに戻す
 			const math::matrixf global_matrix = math::matrixf::scaling(dest_rest_scale.x, dest_rest_scale.y, dest_rest_scale.z) * global_rotation * math::matrixf::translation(global_translation);
 			const math::matrixf local_matrix = global_matrix * parent_global.inverted();
 
@@ -355,6 +359,7 @@ bool data_converter::retarget::global_retarget(animation_resource& animation_res
 			math::quaternionf rotation;
 			local_matrix.decompose(scale, rotation, translation);
 
+			//	スケールは常に初期値、回転はロック時のみ初期値、移動は適用ノード以外は初期値(ボーンの長さを保つ)
 			auto& na = dest_animation.nodes[index].nodes.emplace_back();
 			na.time = sampling_time;
 			na.scale = rest_node.scale;
@@ -366,13 +371,14 @@ bool data_converter::retarget::global_retarget(animation_resource& animation_res
 		}
 	};
 
+	//	サンプリング間隔ごとに処理し、終端がずれた場合は最後のフレームを追加
 	float sampling_time = 0.0f;
 	for (; sampling_time <= dest_animation.end_time; sampling_time += data_converter::animation_sampling_rate)
 		sample(sampling_time);
 	if (sampling_time > dest_animation.end_time)
 		sample(dest_animation.end_time);
 
-	//	空いている所を埋める
+	//	対応ノードが無かったノードは初期姿勢のキーを置く
 	for (size_t index = 0; index < dest_node_count; ++index)
 	{
 		auto& animation_node = dest_animation.nodes[index];
