@@ -134,7 +134,6 @@ namespace
 		{ "lowleg",		part_type::lower_leg },
 		{ "calf",		part_type::lower_leg },
 		{ "shin",		part_type::lower_leg },
-		{ "knee",		part_type::lower_leg },
 		{ "foot",		part_type::foot },
 		{ "ankle",		part_type::foot },
 		{ "toes",		part_type::toes },

@@ -366,6 +366,14 @@ void edit_model_system::imgui_retarget_window()
 		}
 	}
 	auto& retarget_page = it->second[selected_retarget_data_index];
+
+	//	親の無いノードはスキンのボーンではないため、一覧に無ければ追加してリターゲット対象に
+	for (auto& node : edit_model->get_model_instance()->get_nodes())
+	{
+		if (node.parent_index == model_resource::invalid_id && !node.name.empty())
+			retarget_page.bone_map.try_emplace(node.name);
+	}
+
 	//	ベーススケーリング
 	ImGui::DragFloat3("base_scaling", &retarget_page.base_scaling.x, 0.001f, 0.0f, 1000.0f);
 

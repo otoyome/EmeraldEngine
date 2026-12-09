@@ -232,12 +232,10 @@ bool data_converter::retarget::global_retarget(animation_resource& animation_res
 	auto& dest_resource_nodes = dest_model_instance.get_resource()->get_nodes();
 	const size_t dest_node_count = dest_resource_nodes.size();
 
-	//	出力先ノード番号から対応するソースノード番号を引く表。親の無いノードは対象外
+	//	出力先ノード番号から対応するソースノード番号を引く表
 	std::vector<size_t> source_index_map(dest_node_count, model_resource::invalid_id);
 	for (auto& retarget_node_index : retarget_node_indices)
 	{
-		if (dest_resource_nodes[retarget_node_index.first].parent_index == model_resource::invalid_id)
-			continue;
 		source_index_map[retarget_node_index.first] = retarget_node_index.second;
 	}
 
