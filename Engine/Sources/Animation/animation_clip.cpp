@@ -22,9 +22,28 @@ namespace
 			   !source.time_curve.datas.empty();
 	}
 
+	//	使うキーの範囲が再生範囲(0～end_time)と違うか
+	bool has_key_range(const animation::data& source)
+	{
+		return source.end_time > 0.0f &&
+			   (source.get_key_start_time() != 0.0f || source.get_key_end_time() != source.end_time);
+	}
+
+	//	再生時間からキーの時間への付け替えが必要か
+	bool has_time_remap(const animation::data& source)
+	{
+		return ::has_time_curve(source) || ::has_key_range(source);
+	}
+
 	//	カーブをかけた時間マップ生成
 	time_map make_time_map(const animation::data& source, float sampling_rate)
 	{
+		//	キーの時間 = キー開始時間 + カーブ(再生時間 / end_time) * (キー終了時間 - キー開始時間)
+		//	カーブが無ければ再生時間に比例させる
+		const bool is_time_curve = ::has_time_curve(source);
+		const float key_start_time = source.get_key_start_time();
+		const float key_length = source.get_key_end_time() - key_start_time;
+
 		time_map out;
 		const size_t count = (std::max)(static_cast<size_t>(std::ceil(source.end_time / sampling_rate)), static_cast<size_t>(1));
 		out.playback_times.reserve(count + 1);
@@ -32,7 +51,9 @@ namespace
 		for (size_t index = 0; index <= count; ++index)
 		{
 			const float playback_time = (std::min)(static_cast<float>(index) * sampling_rate, source.end_time);
-			const float key_time = source.time_curve.calculate_time(playback_time / source.end_time) * source.end_time;
+			const float playback_rate = playback_time / source.end_time;
+			const float key_rate = is_time_curve ? source.time_curve.calculate_time(playback_rate) : playback_rate;
+			const float key_time = key_start_time + key_rate * key_length;
 			if (!out.key_times.empty() && key_time < out.key_times.back())
 				out.monotonic = false;
 			out.playback_times.push_back(playback_time);
@@ -206,8 +227,8 @@ animation::clip::clip(const data& source, float sampling_rate)
 , hand_ik(source.hand_ik)
 , aim_ik(source.aim_ik)
 {
-	//	時間カーブが無ければそのまま使う
-	if (!has_time_curve(source))
+	//	時間カーブが無いか、キーの範囲が再生範囲と同じ場合ならそのまま使用
+	if (!::has_time_remap(source))
 	{
 		nodes = source.nodes;
 		morphs = source.morphs;

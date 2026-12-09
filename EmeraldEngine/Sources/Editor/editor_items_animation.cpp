@@ -35,6 +35,69 @@ namespace
 		return true;
 	}
 
+	//	一番後ろのキーの時間
+	float calculate_last_key_time(const animation::data& animation_data)
+	{
+		float last_time = 0.0f;
+		for (const auto& track : animation_data.nodes)
+		{
+			if (!track.nodes.empty())
+				last_time = std::max(last_time, track.nodes.back().time);
+		}
+		for (const auto& track : animation_data.morphs)
+		{
+			if (!track.morphs.empty())
+				last_time = std::max(last_time, track.morphs.back().time);
+		}
+		for (const auto& key : animation_data.camera_sphericals)
+			last_time = std::max(last_time, key.time);
+		for (const auto& event : animation_data.events)
+			last_time = std::max(last_time, event.time);
+		for (const auto& [identifier, keys] : animation_data.variables)
+		{
+			for (const auto& key : keys)
+				last_time = std::max(last_time, key.time);
+		}
+		return last_time;
+	}
+
+	//	使うキーの範囲の編集
+	bool edit_key_range(animation::data& animation_data)
+	{
+		bool changed = false;
+
+		//	オフの時は終了時間を end_time に合わせる
+		bool is_key_range = animation_data.key_end_time >= 0.0f;
+		if (ImGui::Checkbox("key range", &is_key_range))
+		{
+			animation_data.key_start_time = 0.0f;
+			animation_data.key_end_time = is_key_range ? std::max(::calculate_last_key_time(animation_data), minimum_end_time) : -1.0f;
+			changed = true;
+		}
+		if (!is_key_range)
+			return changed;
+
+		ImGui::SameLine();
+		if (ImGui::Button("Fit Keys"))
+		{
+			animation_data.key_start_time = 0.0f;
+			animation_data.key_end_time = std::max(::calculate_last_key_time(animation_data), minimum_end_time);
+			changed = true;
+		}
+
+		float key_range[2] = { animation_data.key_start_time, animation_data.key_end_time };
+		if (ImGui::DragFloat2("key start / end", key_range, system_units::convert_fps_to_sec(1.0f), 0.0f, FLT_MAX))
+		{
+			animation_data.key_start_time = std::max(key_range[0], 0.0f);
+			animation_data.key_end_time = std::max(key_range[1], 0.0f);
+			changed = true;
+		}
+
+		if (animation_data.end_time > 0.0f)
+			ImGui::Text("speed : x%.3f", (animation_data.get_key_end_time() - animation_data.get_key_start_time()) / animation_data.end_time);
+		return changed;
+	}
+
 	//	アニメーション時間補間カーブの編集
 	class animation_interpolation_editor final
 		: public ImCurveEdit::Delegate
@@ -239,8 +302,8 @@ namespace
 
 			current_frame = 0;
 			start_frame = 0;
-			end_frame = calculate_frame_index(animation_data->end_time);
-			cached_end_time = animation_data->end_time;
+			end_frame = calculate_frame_index(animation_data->get_key_end_time());
+			cached_end_time = animation_data->get_key_end_time();
 			keyframe_move_pending = false;
 			selection_dragging = false;
 			sequencer_rect_valid = false;
@@ -275,10 +338,10 @@ namespace
 				(selection_dragging || mouse_down_in_sequencer) ? ImGuiWindowFlags_NoMove : ImGuiWindowFlags_None;
 
 			//	end time の変更をタイムラインへ反映
-			if (animation_data->end_time != cached_end_time)
+			if (animation_data->get_key_end_time() != cached_end_time)
 			{
-				end_frame = calculate_frame_index(animation_data->end_time);
-				cached_end_time = animation_data->end_time;
+				end_frame = calculate_frame_index(animation_data->get_key_end_time());
+				cached_end_time = animation_data->get_key_end_time();
 			}
 
 			if (editor_items::begin_window(context, "Animation Timeline", nullptr, timeline_window_flags))
@@ -295,10 +358,10 @@ namespace
 				return;
 
 			//	end time の変更をタイムラインへ反映
-			if (animation_data->end_time != cached_end_time)
+			if (animation_data->get_key_end_time() != cached_end_time)
 			{
-				end_frame = calculate_frame_index(animation_data->end_time);
-				cached_end_time = animation_data->end_time;
+				end_frame = calculate_frame_index(animation_data->get_key_end_time());
+				cached_end_time = animation_data->get_key_end_time();
 			}
 
 			compact_toolbar = true;
@@ -355,8 +418,12 @@ namespace
 				//	タイムラインで変えた長さを end time へ反映
 				if (end_frame != end_frame_before)
 				{
-					animation_data->end_time = std::max(calculate_second(end_frame), minimum_end_time);
-					cached_end_time = animation_data->end_time;
+					const float new_end_time = std::max(calculate_second(end_frame), minimum_end_time);
+					if (animation_data->key_end_time < 0.0f)
+						animation_data->end_time = new_end_time;
+					else
+						animation_data->key_end_time = new_end_time;
+					cached_end_time = animation_data->get_key_end_time();
 					changed = true;
 				}
 
@@ -885,6 +952,9 @@ bool editor_items::edit_animation_data(std::shared_ptr<context>& context, animat
 			animation_data.end_time = std::max(animation_data.end_time, minimum_end_time);
 			changed = true;
 		}
+
+		//	使うキーの範囲
+		changed |= ::edit_key_range(animation_data);
 	}
 
 	//	ルートモーション関係

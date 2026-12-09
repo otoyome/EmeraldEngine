@@ -133,6 +133,10 @@ namespace animation
 		float end_time;
 		interpolation time_curve;
 
+		//	カーブ用
+		float key_start_time = 0.0f;	//	使用キーフレーム開始時間
+		float key_end_time = -1.0f;		//	使用キーフレーム終了時間(負なら end_time と同じ)
+
 		bool root_motion_xz = false;
 		bool root_motion_y = false;
 		bool root_rotation = false;
@@ -147,6 +151,9 @@ namespace animation
 		std::vector<event> events;
 		std::unordered_map<std::string, std::vector<variable>> variables;
 		std::vector<morph_data> morphs;
+
+		float get_key_start_time() const { return key_start_time; }
+		float get_key_end_time() const { return (key_end_time < 0.0f) ? end_time : key_end_time; }
 
 		template<class Archive>
 		void serialize(Archive& archive, int version);

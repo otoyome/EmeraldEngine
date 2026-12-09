@@ -86,10 +86,11 @@ private:	//	編集ウィンドウ纏め系
 	bool uninitialize_edit_core();
 	void update_edit_core(float elapsed_time);
 	void imgui_render_menu_bar();
-	void imgui_render_mesh_list();
+	void imgui_render_node_list();
 	void imgui_render_material_list();
 	void imgui_render_material_detail();
 	void imgui_render_lighting();
+	void imgui_render_right_panel();
 
 private:	//	頂点カラー編集系
 	bool initialize_vertex_color_edit();
@@ -201,6 +202,23 @@ private:	//	ボーン表示系
 private:
 	std::vector<edit_model_mesh_data> edit_model_meshes;
 
+private:	//	ノードリスト表示系
+	//	ノードリスト表示用情報
+	struct node_list_view
+	{
+		std::vector<std::vector<size_t>> children;	//	子ノード番号
+		std::vector<size_t> mesh_data_indices;		//	edit_model_meshes の番号
+		std::vector<bool> is_bone;					//	スキニングのボーンとして使われているか
+		int open_request = 0;						//	1 : 全て開く、-1 : 全て閉じる、0 : 何もしない
+	};
+	void imgui_render_node_tree(const node_list_view& view, size_t node_index);
+	void imgui_render_node_mesh_checkbox(const node_list_view& view, size_t node_index);
+	void imgui_render_node_tags(const node_list_view& view, size_t node_index);
+	void imgui_render_node_detail(const node_list_view& view);
+
+	size_t selected_node_index = model_resource::invalid_id;	//	選択ノード
+	std::string node_filter;									//	ノードフィルター
+
 private:
 	//	リターゲッティング情報
 	retarget_profile_data retarget_data;
@@ -208,6 +226,19 @@ private:
 	mmd_reference_cache reference_model_cache;
 	bool is_open_retarget_window = false;
 	bool is_auto_map_overwrite = false;
+
+private:	//	右パネルのツール表示系
+	//	右パネルにタブで出すツール
+	enum class right_panel_tools
+	{
+		none,
+		material,
+		vertex_color,
+		lighting,
+		retarget,
+	};
+	bool is_open_lighting_window = false;	//	ライト調整を表示するか
+	right_panel_tools focus_right_panel_tool = right_panel_tools::none;
 
 private:	//	頂点カラー編集系
 	bool is_edit_vertex_color = false;

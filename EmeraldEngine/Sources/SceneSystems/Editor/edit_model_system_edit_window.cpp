@@ -108,9 +108,9 @@ void edit_model_system::imgui_render_panel(panel_regions region)
 			if (ImGui::BeginTabBar("##model_left_tabs"))
 			{
 				//	メッシュごとに表示を切り替えたいとき用ウィンドウ
-				if (ImGui::BeginTabItem("Mesh"))
+				if (ImGui::BeginTabItem("Node"))
 				{
-					imgui_render_mesh_list();
+					imgui_render_node_list();
 					ImGui::EndTabItem();
 				}
 				//	マテリアル編集系ウィンドウ
@@ -137,23 +137,13 @@ void edit_model_system::imgui_render_panel(panel_regions region)
 					imgui_render_ik();
 					ImGui::EndTabItem();
 				}
-				//	ライティング・露出の確認用ウィンドウ
-				if (ImGui::BeginTabItem("Lighting"))
-				{
-					imgui_render_lighting();
-					ImGui::EndTabItem();
-				}
 				ImGui::EndTabBar();
 			}
 			break;
 		}
 		case panel_regions::right:
 		{
-			//	頂点カラー編集系ウィンドウ
-			if (is_edit_vertex_color)
-				imgui_render_vertex_color_edit();
-			else
-				imgui_render_material_detail();
+			imgui_render_right_panel();
 			break;
 		}
 		case panel_regions::bottom:
@@ -162,6 +152,73 @@ void edit_model_system::imgui_render_panel(panel_regions region)
 			break;
 		}
 	}
+}
+
+void edit_model_system::imgui_render_right_panel()
+{
+	//	View で開いたツールが無ければマテリアルの詳細のみ
+	if (!is_edit_vertex_color && !is_open_lighting_window && !is_open_retarget_window)
+	{
+		focus_right_panel_tool = right_panel_tools::none;
+		imgui_render_material_detail();
+		return;
+	}
+
+	//	開いているツールをタブで切り替える(タブを閉じるとツールも閉じる)
+	if (!ImGui::BeginTabBar("##model_right_tabs"))
+		return;
+
+	auto make_tab_flags = [this](right_panel_tools tool)
+	{
+		return (focus_right_panel_tool == tool) ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None;
+	};
+
+	//	ツールを開いていてもマテリアルを編集できる様に、マテリアルの詳細は常にタブで出す(閉じられない)
+	if (ImGui::BeginTabItem("Material", nullptr, make_tab_flags(right_panel_tools::material)))
+	{
+		imgui_render_material_detail();
+		ImGui::EndTabItem();
+	}
+
+	//	頂点カラー編集系ウィンドウ
+	if (is_edit_vertex_color)
+	{
+		bool is_open = true;
+		if (ImGui::BeginTabItem("Vertex Color", &is_open, make_tab_flags(right_panel_tools::vertex_color)))
+		{
+			imgui_render_vertex_color_edit();
+			ImGui::EndTabItem();
+		}
+		if (!is_open)
+		{
+			is_edit_vertex_color = false;
+			if (vertex_color_edit_model)
+				vertex_color_edit_model->set_active(is_edit_vertex_color);
+		}
+	}
+
+	//	ライティング・露出の確認用ウィンドウ
+	if (is_open_lighting_window)
+	{
+		if (ImGui::BeginTabItem("Lighting", &is_open_lighting_window, make_tab_flags(right_panel_tools::lighting)))
+		{
+			imgui_render_lighting();
+			ImGui::EndTabItem();
+		}
+	}
+
+	//	リターゲット編集ウィンドウ
+	if (is_open_retarget_window)
+	{
+		if (ImGui::BeginTabItem("Retarget", &is_open_retarget_window, make_tab_flags(right_panel_tools::retarget)))
+		{
+			imgui_retarget_window();
+			ImGui::EndTabItem();
+		}
+	}
+
+	focus_right_panel_tool = right_panel_tools::none;
+	ImGui::EndTabBar();
 }
 
 void edit_model_system::imgui_render_lighting()
@@ -183,25 +240,187 @@ void edit_model_system::imgui_render_lighting()
 	}
 }
 
-void edit_model_system::imgui_render_mesh_list()
+void edit_model_system::imgui_render_node_list()
 {
-	int push_id = 0xF0D37cfc;
-	for (auto& mesh : edit_model_meshes)
+	if (!edit_model)
+		return;
+
+	auto& nodes = edit_model->get_model_instance()->get_nodes();
+	const size_t node_count = nodes.size();
+
+	//	階層表示用の子ノード一覧と、ノードごとのメッシュ・ボーン情報を作る
+	node_list_view view;
+	view.children.resize(node_count);
+	view.mesh_data_indices.assign(node_count, model_resource::invalid_id);
+	view.is_bone.assign(node_count, false);
+	std::vector<size_t> root_indices;
+	for (size_t index = 0; index < node_count; ++index)
 	{
-		auto& node = edit_model->get_model_instance()->get_nodes()[mesh.node_index];
-		std::string id = node.name + std::to_string(push_id++);
-		ImGui::PushID(id.data());
-		if (ImGui::Checkbox("", &mesh.visible))
+		const size_t parent_index = nodes[index].parent_index;
+		if (parent_index < node_count)
+			view.children[parent_index].emplace_back(index);
+		else
+			root_indices.emplace_back(index);
+	}
+	for (size_t index = 0; index < edit_model_meshes.size(); ++index)
+	{
+		const size_t node_index = edit_model_meshes[index].node_index;
+		if (node_index < node_count && view.mesh_data_indices[node_index] == model_resource::invalid_id)
+			view.mesh_data_indices[node_index] = index;
+	}
+	size_t bone_count = 0;
+	for (auto& mesh : edit_model->get_model_instance()->get_meshes())
+	{
+		for (auto& bone : mesh.mesh->bones)
 		{
-			for (auto& md : mesh.meshes)
+			if (bone.node_index >= node_count || view.is_bone[bone.node_index])
+				continue;
+			view.is_bone[bone.node_index] = true;
+			++bone_count;
+		}
+	}
+
+	//	操作系
+	ImGui::Text("Node : %zu  Mesh : %zu  Bone : %zu", node_count, edit_model_meshes.size(), bone_count);
+	ImGui::InputTextUtf8("Filter", node_filter);
+	if (ImGui::Button("Expand All"))
+		view.open_request = 1;
+	ImGui::SameLine();
+	if (ImGui::Button("Collapse All"))
+		view.open_request = -1;
+	ImGui::Separator();
+
+	//	選択中のノードがあれば下に詳細を出すので、その分の高さを空ける
+	const bool has_selected = selected_node_index < node_count;
+	const float detail_height = has_selected ? ImGui::GetTextLineHeightWithSpacing() * 11.0f : 0.0f;
+	if (ImGui::BeginChild("##node_list", ImVec2(0.0f, -detail_height), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar))
+	{
+		if (node_filter.empty())
+		{
+			//	階層表示
+			for (const size_t root_index : root_indices)
+				imgui_render_node_tree(view, root_index);
+		}
+		else
+		{
+			//	絞り込み中は該当ノードだけを一覧で表示する
+			for (size_t index = 0; index < node_count; ++index)
 			{
-				md->visible = mesh.visible;
+				if (nodes[index].name.find(node_filter) == std::string::npos)
+					continue;
+
+				ImGui::PushID(static_cast<int>(index));
+				imgui_render_node_mesh_checkbox(view, index);
+				if (ImGui::Selectable(core::convert_utf8(nodes[index].name).c_str(), selected_node_index == index, ImGuiSelectableFlags_None, ImVec2(0.0f, 0.0f)))
+					selected_node_index = index;
+				imgui_render_node_tags(view, index);
+				ImGui::PopID();
 			}
 		}
-		ImGui::SameLine();
-		ImGui::TextUnformatted(core::convert_utf8(node.name).c_str());
-		ImGui::PopID();
 	}
+	ImGui::EndChild();
+
+	if (has_selected)
+		imgui_render_node_detail(view);
+}
+
+void edit_model_system::imgui_render_node_tree(const node_list_view& view, size_t node_index)
+{
+	auto& node = edit_model->get_model_instance()->get_nodes()[node_index];
+	auto& children = view.children[node_index];
+
+	ImGui::PushID(static_cast<int>(node_index));
+	imgui_render_node_mesh_checkbox(view, node_index);
+
+	ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_OpenOnDoubleClick;
+	if (children.empty())
+		flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
+	if (selected_node_index == node_index)
+		flags |= ImGuiTreeNodeFlags_Selected;
+	if (view.open_request != 0 && !children.empty())
+		ImGui::SetNextItemOpen(view.open_request > 0);
+
+	const bool is_open = ImGui::TreeNodeEx("##node", flags, "%s", core::convert_utf8(node.name).c_str());
+	if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen())
+		selected_node_index = node_index;
+	imgui_render_node_tags(view, node_index);
+
+	if (is_open && !children.empty())
+	{
+		for (const size_t child_index : children)
+			imgui_render_node_tree(view, child_index);
+		ImGui::TreePop();
+	}
+	ImGui::PopID();
+}
+
+void edit_model_system::imgui_render_node_mesh_checkbox(const node_list_view& view, size_t node_index)
+{
+	//	メッシュノードは表示切り替えのチェックボックスを先頭に置く
+	const size_t mesh_data_index = view.mesh_data_indices[node_index];
+	if (mesh_data_index == model_resource::invalid_id)
+		return;
+
+	auto& mesh = edit_model_meshes[mesh_data_index];
+	if (ImGui::Checkbox("##visible", &mesh.visible))
+	{
+		for (auto& md : mesh.meshes)
+		{
+			md->visible = mesh.visible;
+		}
+	}
+	ImGui::SameLine();
+}
+
+void edit_model_system::imgui_render_node_tags(const node_list_view& view, size_t node_index)
+{
+	//	ノードの種類を名前の後ろに出す
+	if (view.mesh_data_indices[node_index] != model_resource::invalid_id)
+	{
+		ImGui::SameLine();
+		ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "[Mesh]");
+	}
+	if (view.is_bone[node_index])
+	{
+		ImGui::SameLine();
+		ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.4f, 1.0f), "[Bone]");
+	}
+}
+
+void edit_model_system::imgui_render_node_detail(const node_list_view& view)
+{
+	auto& nodes = edit_model->get_model_instance()->get_nodes();
+	auto& resource_nodes = edit_model->get_model_instance()->get_resource()->get_nodes();
+	auto& node = nodes[selected_node_index];
+	auto& resource_node = resource_nodes[selected_node_index];
+
+	ImGui::Separator();
+	ImGui::Text("Index : %zu", selected_node_index);
+	ImGui::Text("Name : %s", core::convert_utf8(node.name).c_str());
+	if (node.parent_index < nodes.size())
+		ImGui::Text("Parent : %s (%zu)", core::convert_utf8(nodes[node.parent_index].name).c_str(), node.parent_index);
+	else
+		ImGui::TextUnformatted("Parent : (none)");
+	ImGui::Text("Children : %zu", view.children[selected_node_index].size());
+
+	//	メッシュノードならメッシュ数とモーフ数
+	const size_t mesh_data_index = view.mesh_data_indices[selected_node_index];
+	if (mesh_data_index != model_resource::invalid_id)
+	{
+		auto& mesh = edit_model_meshes[mesh_data_index];
+		ImGui::Text("Mesh : %zu  Morph : %zu", mesh.meshes.size(), mesh.morphs.size());
+	}
+	else
+	{
+		ImGui::TextUnformatted("Mesh : -");
+	}
+	ImGui::Text("Skin Bone : %s", view.is_bone[selected_node_index] ? "Yes" : "No");
+
+	//	初期姿勢(ローカル)と、現在のグローバル位置
+	ImGui::Text("Translation : %.3f, %.3f, %.3f", resource_node.translation.x, resource_node.translation.y, resource_node.translation.z);
+	ImGui::Text("Rotation : %.3f, %.3f, %.3f, %.3f", resource_node.rotation.x, resource_node.rotation.y, resource_node.rotation.z, resource_node.rotation.w);
+	ImGui::Text("Scale : %.3f, %.3f, %.3f", resource_node.scale.x, resource_node.scale.y, resource_node.scale.z);
+	ImGui::Text("Global Position : %.3f, %.3f, %.3f", node.global_transform._41, node.global_transform._42, node.global_transform._43);
 }
 
 void edit_model_system::imgui_render_morph()
@@ -313,7 +532,11 @@ void edit_model_system::imgui_render_material_list()
 	{
 		ImGui::PushID(static_cast<int>(index));
 		if (ImGui::Selectable(core::convert_utf8(materials[index]->get_name()).data(), selected_material_index == index))
+		{
 			selected_material_index = index;
+			//	右パネルでツールを開いていてもマテリアルの詳細を出す
+			focus_right_panel_tool = right_panel_tools::material;
+		}
 		ImGui::PopID();
 	}
 }
@@ -376,15 +599,6 @@ bool edit_model_system::set_material_slot(std::size_t index, const material_reso
 
 void edit_model_system::imgui_render()
 {
-	//	リターゲット編集ウィンドウ
-	if (is_open_retarget_window && edit_model)
-	{
-		const std::string window_name = get_context().get_editor().make_window_name("Retarget");
-		if (ImGui::Begin(window_name.c_str(), &is_open_retarget_window))
-			imgui_retarget_window();
-		ImGui::End();
-	}
-
 	//	この窓の描画が全部終わった後なので、操作が終わっていて変更があれば履歴に積む
 	change_tracker.end(history);
 }
@@ -556,10 +770,26 @@ void edit_model_system::imgui_render_menu_bar()
 			is_edit_vertex_color = !is_edit_vertex_color;
 			if (vertex_color_edit_model)
 				vertex_color_edit_model->set_active(is_edit_vertex_color);
+			if (is_edit_vertex_color)
+				focus_right_panel_tool = right_panel_tools::vertex_color;
 		}
 
+		//	ライト調整ウィンドウの表示
+		if (ImGui::MenuItem("Lighting Window", nullptr, &is_open_lighting_window, has_model) && is_open_lighting_window)
+			focus_right_panel_tool = right_panel_tools::lighting;
+
 		//	リターゲット編集ウィンドウの表示
-		ImGui::MenuItem("Retarget Window", nullptr, &is_open_retarget_window, has_model);
+		if (ImGui::MenuItem("Retarget Window", nullptr, &is_open_retarget_window, has_model) && is_open_retarget_window)
+			focus_right_panel_tool = right_panel_tools::retarget;
+
+		//	@tool	モデルのカリング(フラスタム/オクルージョン/メッシュレット)のON/OFF
+		bool is_culling = has_model && edit_model->get_model_instance()->is_flag(model_instance::flags::culling);
+		if (ImGui::MenuItem("Culling", nullptr, &is_culling, has_model))
+		{
+			edit_model->get_model_instance()->set_flag(model_instance::flags::culling, is_culling);
+			if (vertex_color_edit_model)
+				vertex_color_edit_model->get_model_instance()->set_flag(model_instance::flags::culling, is_culling);
+		}
 		ImGui::Separator();
 		ImGui::EndMenu();
 	}
@@ -748,6 +978,7 @@ void edit_model_system::on_model_release()
 	selected_bones.clear();
 	model_bone_names.clear();
 	edit_model_meshes.clear();
+	selected_node_index = model_resource::invalid_id;
 	if (vertex_color_edit_model)
 	{
 		vertex_color_edit_model->set_active(false);
