@@ -345,37 +345,10 @@ namespace
 		return tokens;
 	}
 
-	//	英語の指の判定
-	classify_result classify_ascii_finger(std::string_view key, side_type side)
+	//	英語の指の名前(thumb1 / IndexProximal 等)の判定
+	classify_result classify_finger_alias(std::string_view key, side_type side)
 	{
 		classify_result result;
-
-		//	3ds Max Biped(Finger0 / Finger01 / Finger12 等。1桁目が指、2桁目が関節)
-		constexpr std::string_view BipedFinger = "finger";
-		if (key.starts_with(BipedFinger))
-		{
-			const std::string_view digits = key.substr(BipedFinger.size());
-			int number = 0;
-			if (digits.size() > 2 || !::parse_number(digits, number))
-				return result;
-
-			const size_t finger = static_cast<size_t>(digits[0] - '0');
-			if (finger >= FingerCount)
-				return result;
-
-			const int joint = (digits.size() == 1) ? 0 : (digits[1] - '0');
-			result.bone = ::to_finger_bone(static_cast<finger_type>(finger), joint, side);
-			return result;
-		}
-
-		//	Mixamo(HandThumb1)・Rigify(f_index.01)の接頭辞を除く
-		constexpr std::string_view HandPrefix = "hand";
-		constexpr std::string_view RigifyPrefix = "f";
-		if (key.starts_with(HandPrefix))
-			key.remove_prefix(HandPrefix.size());
-		else if (key.starts_with(RigifyPrefix))
-			key.remove_prefix(RigifyPrefix.size());
-
 		for (auto& alias : EnglishFingerAliases)
 		{
 			if (!key.starts_with(alias.name))
@@ -414,6 +387,45 @@ namespace
 				return classify_result();
 			return result;
 		}
+		return result;
+	}
+
+	//	英語の指の判定
+	classify_result classify_ascii_finger(std::string_view key, side_type side)
+	{
+		classify_result result;
+
+		//	3ds Max Biped(Finger0 / Finger01 / Finger12 等。1桁目が指、2桁目が関節)
+		constexpr std::string_view BipedFinger = "finger";
+		if (key.starts_with(BipedFinger))
+		{
+			const std::string_view digits = key.substr(BipedFinger.size());
+			int number = 0;
+			if (digits.size() > 2 || !::parse_number(digits, number))
+				return result;
+
+			const size_t finger = static_cast<size_t>(digits[0] - '0');
+			if (finger >= FingerCount)
+				return result;
+
+			const int joint = (digits.size() == 1) ? 0 : (digits[1] - '0');
+			result.bone = ::to_finger_bone(static_cast<finger_type>(finger), joint, side);
+			return result;
+		}
+
+		//	Mixamo(HandThumb1)・Rigify(f_index.01)の接頭辞を除く
+		constexpr std::string_view HandPrefix = "hand";
+		constexpr std::string_view RigifyPrefix = "f";
+		if (key.starts_with(HandPrefix))
+		{
+			key.remove_prefix(HandPrefix.size());
+			return ::classify_finger_alias(key, side);
+		}
+
+		//	「fore1」(人差し指)のように f で始まる指名があるため、先にそのまま判定し、該当しなければ Rigify の接頭辞 f を除いて判定する
+		result = ::classify_finger_alias(key, side);
+		if (result.bone == humanoid_bone::invalid && key.starts_with(RigifyPrefix))
+			result = ::classify_finger_alias(key.substr(RigifyPrefix.size()), side);
 		return result;
 	}
 

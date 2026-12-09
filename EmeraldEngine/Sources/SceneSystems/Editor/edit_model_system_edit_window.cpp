@@ -782,7 +782,7 @@ void edit_model_system::imgui_render_menu_bar()
 		if (ImGui::MenuItem("Retarget Window", nullptr, &is_open_retarget_window, has_model) && is_open_retarget_window)
 			focus_right_panel_tool = right_panel_tools::retarget;
 
-		//	@tool	モデルのカリング(フラスタム/オクルージョン/メッシュレット)のON/OFF
+		//	モデルのカリング(フラスタム/オクルージョン/メッシュレット)のON/OFF
 		bool is_culling = has_model && edit_model->get_model_instance()->is_flag(model_instance::flags::culling);
 		if (ImGui::MenuItem("Culling", nullptr, &is_culling, has_model))
 		{
