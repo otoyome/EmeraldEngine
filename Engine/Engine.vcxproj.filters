@@ -726,6 +726,12 @@
     <ClInclude Include="Headers\Animation\animator_resource.h">
       <Filter>Headers\Animation</Filter>
     </ClInclude>
+    <ClInclude Include="Headers\Animation\animator_blender.h">
+      <Filter>Headers\Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="Headers\Animation\animator_events.h">
+      <Filter>Headers\Animation</Filter>
+    </ClInclude>
     <ClInclude Include="Headers\Animation\animator_instance.h">
       <Filter>Headers\Animation</Filter>
     </ClInclude>
@@ -1101,6 +1107,12 @@
       <Filter>Sources\Graphics\UI</Filter>
     </ClCompile>
     <ClCompile Include="Sources\Animation\animator_resource.cpp">
+      <Filter>Sources\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Animation\animator_blender.cpp">
+      <Filter>Sources\Animation</Filter>
+    </ClCompile>
+    <ClCompile Include="Sources\Animation\animator_events.cpp">
       <Filter>Sources\Animation</Filter>
     </ClCompile>
     <ClCompile Include="Sources\Animation\animator_instance.cpp">

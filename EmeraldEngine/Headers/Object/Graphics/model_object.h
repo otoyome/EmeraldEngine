@@ -2,6 +2,8 @@
 
 #include "collision/collision.h"
 
+#include "Animation/animator_blender.h"
+#include "Animation/animator_events.h"
 #include "Animation/animator_instance.h"
 #include "Animation/ik_resource.h"
 #include "Animation/ik_solver.h"
@@ -38,6 +40,16 @@ public:
 
 		//	AimIK用
 		math::float3 aim_target_position;
+	};
+
+	//	ルートモーション
+	struct root_motion_sample
+	{
+		size_t node = model_resource::invalid_id;											//	ルートノード
+		math::vector3f translation;															//	グローバル空間での移動量
+		math::quaternionf rotation = math::quaternionf(math::float4{ 0, 0, 0, 1 });			//	ローカル回転量
+		math::float3 strip_translation = { 0, 0, 0 };										//	姿勢から消す移動量
+		math::quaternionf strip_rotation = math::quaternionf(math::float4{ 0, 0, 0, 1 });	//	姿勢の回転を先頭に戻す補正
 	};
 
 public:
@@ -95,6 +107,9 @@ public:
 	bool set_animator_resource(animator_resource_ptr source);
 	animator_resource_ptr get_animator_resource() const { return animator_instance ? animator_instance->get_animator_resource() : nullptr; }
 
+	//	アニメーションイベントのリスナー登録
+	[[nodiscard]] animator::event_listener listen_animation_event(std::string_view function_name, animator::event_handler handler) { return animator_events.listen(function_name, std::move(handler)); }
+
 public:
 	size_t search_ik_behavior_index(std::string_view name) const;
 
@@ -122,7 +137,8 @@ private:
 	void change_animator(std::string_view file_path);
 
 private:	//	ルートモーションの反映
-	math::matrixf get_root_parent_transform(size_t node_index) const;
+	bool compute_root_motion(const animation::clip& clip, float previous_time, float current_time, int loops, root_motion_sample& out) const;
+	void apply_animator_root_motion(float elapsed_time);
 	void apply_root_translation(const math::vector3f& global_translation, float delta_time);
 	void apply_root_rotation(const math::float4& local_rotation, float delta_time);
 
@@ -153,6 +169,9 @@ private:
 	//	アニメーター情報
 	animator::instance_ptr animator_instance;
 	animation::pose animator_pose;
+	animator::blender_ptr animator_blender;				//	姿勢のブレンド
+	std::vector<animator::clip_play> animator_plays;	//	今フレームの再生中のクリップ
+	animator::event_dispatcher animator_events;			//	アニメーションイベント
 
 	//	IK情報
 	bool fixed_updated = false;

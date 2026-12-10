@@ -57,6 +57,8 @@
     <ClInclude Include="Headers\Animation\animation_resource.h" />
     <ClInclude Include="Headers\Animation\animation_target.h" />
     <ClInclude Include="Headers\Animation\animator_desc.h" />
+    <ClInclude Include="Headers\Animation\animator_blender.h" />
+    <ClInclude Include="Headers\Animation\animator_events.h" />
     <ClInclude Include="Headers\Animation\animator_instance.h" />
     <ClInclude Include="Headers\Animation\animator_resource.h" />
     <ClInclude Include="Headers\Graphics\Core\buffer_view.h" />
@@ -212,6 +214,8 @@
   <ItemGroup>
     <ClCompile Include="Sources\Animation\animation_clip.cpp" />
     <ClCompile Include="Sources\Animation\animation_resource.cpp" />
+    <ClCompile Include="Sources\Animation\animator_blender.cpp" />
+    <ClCompile Include="Sources\Animation\animator_events.cpp" />
     <ClCompile Include="Sources\Animation\animator_instance.cpp" />
     <ClCompile Include="Sources\Animation\animator_resource.cpp" />
     <ClCompile Include="Sources\Graphics\UI\ui_material_cache.cpp" />

@@ -12,6 +12,9 @@
 #include "cereal/cereal.hpp"
 #include "cereal/archives/json.hpp"
 
+#include <cfloat>
+#include <cmath>
+
 model_instance_ptr model_object::get_model_instance()
 {
 	update_transform();
@@ -287,24 +290,26 @@ void model_object::set_animation_loop(bool flag)
 bool model_object::set_animator_resource(animator_resource_ptr source)
 {
 	animator_instance.reset();
+	animator_blender.reset();
 	if (!source || !model_instance)
 		return false;
 
-	//	モデル用のアニメーター準備
-	auto target = std::make_shared<model_animation_target>(model_instance->get_resource());
-	auto created = std::make_shared<animator::instance>(target);
+	//	アニメーター登録
+	auto created = std::make_shared<animator::instance>(model_instance->get_clips());
 	if (!created->build(source))
 		return false;
-
 	animator_instance = created;
+
+	//	アニメーターブレンダー生成
+	animator_blender = std::make_unique<animator::blender>(std::make_shared<model_animation_target>(model_instance->get_resource()));
 	return true;
 }
-
 void model_object::change_animator(std::string_view file_path)
 {
 	if (file_path.empty())
 	{
 		animator_instance.reset();
+		animator_blender.reset();
 		return;
 	}
 
@@ -374,100 +379,20 @@ void model_object::update_node_animation(const animation::clip& clip, float curr
 		delta_time += clip.end_time;
 
 	//	ルートモーション
-	if (clip.root_motion_xz || clip.root_motion_y || clip.root_rotation)
+	root_motion_sample sample;
+	const int loops = (animation_loop && previous_time > current_time) ? 1 : 0;
+	if (compute_root_motion(clip, previous_time, current_time, loops, sample))
 	{
-		size_t node_index = model_instance->get_node_index_by_name(clip.root_motion_node_name);
-		if (node_index != model_resource::invalid_id)
-		{
-			model_instance::node_animation& current_node_animation = current_node_animations[node_index];
-			model_instance::node_animation begin_node_animation, previous_node_animation, end_node_animation;
-			bool is_end_compite_animation = false;
-			model_instance->compute_animation_node(begin_node_animation, animation_index, node_index, 0.0f);
-			model_instance->compute_animation_node(previous_node_animation, animation_index, node_index, previous_time);
+		model_instance::node_animation& node = current_node_animations[sample.node];
+		node.translation.x -= sample.strip_translation.x;
+		node.translation.y -= sample.strip_translation.y;
+		node.translation.z -= sample.strip_translation.z;
+		node.rotation = (sample.strip_rotation * math::quaternionf(node.rotation)).to_float4();
 
-			if (clip.root_motion_xz || clip.root_motion_y)
-			{
-				//	ローカル移動値を算出
-				math::float3 local_translation;
-				if (animation_loop && (previous_time > current_time))
-				{
-					if (!is_end_compite_animation)
-					{
-						is_end_compite_animation = true;
-						model_instance->compute_animation_node(end_node_animation, animation_index, node_index, clip.end_time);
-					}
-					local_translation.x = (end_node_animation.translation.x - previous_node_animation.translation.x) + (current_node_animation.translation.x - begin_node_animation.translation.x);
-					local_translation.y = (end_node_animation.translation.y - previous_node_animation.translation.y) + (current_node_animation.translation.y - begin_node_animation.translation.y);
-					local_translation.z = (end_node_animation.translation.z - previous_node_animation.translation.z) + (current_node_animation.translation.z - begin_node_animation.translation.z);
-				}
-				else
-				{
-					local_translation.x = current_node_animation.translation.x - previous_node_animation.translation.x;
-					local_translation.y = current_node_animation.translation.y - previous_node_animation.translation.y;
-					local_translation.z = current_node_animation.translation.z - previous_node_animation.translation.z;
-				}
-
-				//	親のノード空間へ移動
-				const math::matrixf parent_global_transform = get_root_parent_transform(node_index);
-				math::vector3f global_translation = math::vector3f::transform_normal(local_translation, parent_global_transform);
-
-				//	アニメーション側から情報を破棄
-				{
-					if (!clip.root_motion_xz)
-					{
-						global_translation.x = 0;
-						global_translation.z = 0;
-					}
-					if (!clip.root_motion_y)
-					{
-						global_translation.y = 0;
-					}
-
-					math::vector3f global_position = math::vector3f::transform_normal(current_node_animation.translation, parent_global_transform);
-
-					if (clip.root_motion_xz)
-					{
-						global_position.x = 0;
-						global_position.z = 0;
-					}
-					if (clip.root_motion_y)
-					{
-						global_position.y = 0;
-					}
-					const math::matrixf inverse_parent_global_transform = parent_global_transform.inverted();
-					current_node_animation.translation = math::vector3f::transform(global_position, inverse_parent_global_transform).to_vector3().to_float3();
-				}
-
-				//	グローバル空間での移動をワールド空間にして反映する
-				apply_root_translation(global_translation, delta_time);
-			}
-
-			if (clip.root_rotation)
-			{
-				//	ローカル回転を算出
-				math::quaternionf local_rotation_quaternion;
-				if (animation_loop && (previous_time > current_time))
-				{
-					if (!is_end_compite_animation)
-					{
-						is_end_compite_animation = true;
-						model_instance->compute_animation_node(end_node_animation, animation_index, node_index, clip.end_time);
-					}
-					local_rotation_quaternion = math::quaternionf(end_node_animation.rotation) * math::quaternionf(previous_node_animation.rotation).inverted();
-					local_rotation_quaternion *= math::quaternionf(current_node_animation.rotation) * math::quaternionf(begin_node_animation.rotation).inverted();
-				}
-				else
-				{
-					local_rotation_quaternion = math::quaternionf(current_node_animation.rotation) * math::quaternionf(previous_node_animation.rotation).inverted();
-				}
-
-				//	ローカル回転量を破棄
-				current_node_animation.rotation = begin_node_animation.rotation;
-
-				//	回転をオブジェクトに反映する
-				apply_root_rotation(local_rotation_quaternion.to_float4(), delta_time);
-			}
-		}
+		if (clip.root_motion_xz || clip.root_motion_y)
+			apply_root_translation(sample.translation, delta_time);
+		if (clip.root_rotation)
+			apply_root_rotation(sample.rotation.to_float4(), delta_time);
 	}
 
 	//	ブレンド処理
@@ -519,12 +444,160 @@ void model_object::update_morph_animation(const animation::clip& clip, float cur
 	}
 }
 
-math::matrixf model_object::get_root_parent_transform(size_t node_index) const
+bool model_object::compute_root_motion(const animation::clip& clip, float previous_time, float current_time, int loops, root_motion_sample& out) const
 {
-	const auto& nodes = model_instance->get_nodes();
-	if (node_index >= nodes.size() || nodes[node_index].parent_index == model_resource::invalid_id)
-		return math::matrixf();
-	return math::matrixf(nodes[nodes[node_index].parent_index].global_transform);
+	if (!clip.root_motion_xz && !clip.root_motion_y && !clip.root_rotation)
+		return false;
+
+	auto nodes = model_instance->get_nodes();
+	const size_t node_index = model_instance->get_node_index_by_name(clip.root_motion_node_name);
+	const std::vector<model_resource::node>& rest_nodes = model_instance->get_resource()->get_nodes();
+	if (node_index == model_resource::invalid_id || node_index >= rest_nodes.size())
+		return false;
+
+	//	アニメーションサンプリング
+	const auto sample = [&](float time)
+	{
+		model_instance::node_animation node;
+		node.scale = rest_nodes[node_index].scale;
+		node.rotation = rest_nodes[node_index].rotation;
+		node.translation = rest_nodes[node_index].translation;
+		clip.compute_animation(node, node_index, math::clamp(time, 0.0f, clip.end_time));
+		return node;
+	};
+	const auto sub = [](const math::float3& a, const math::float3& b) { return math::float3{ a.x - b.x, a.y - b.y, a.z - b.z }; };
+
+	const model_instance::node_animation begin = sample(0.0f);
+	const model_instance::node_animation previous = sample(previous_time);
+	const model_instance::node_animation current = sample(current_time);
+
+	//	ローカルの差分
+	math::float3 local_translation;
+	math::quaternionf local_rotation;
+	if (loops <= 0)
+	{
+		local_translation = sub(current.translation, previous.translation);
+		local_rotation = math::quaternionf(current.rotation) * math::quaternionf(previous.rotation).inverted();
+	}
+	else
+	{
+		const model_instance::node_animation end = sample(clip.end_time);
+		const math::float3 lap = sub(end.translation, begin.translation);
+		const math::float3 head = sub(end.translation, previous.translation);
+		const math::float3 tail = sub(current.translation, begin.translation);
+		const float laps = static_cast<float>(loops - 1);
+		local_translation = { head.x + lap.x * laps + tail.x, head.y + lap.y * laps + tail.y, head.z + lap.z * laps + tail.z };
+
+		const math::quaternionf lap_rotation = math::quaternionf(end.rotation) * math::quaternionf(begin.rotation).inverted();
+		local_rotation = math::quaternionf(end.rotation) * math::quaternionf(previous.rotation).inverted();
+		for (int lap_index = 1; lap_index < loops; ++lap_index)
+			local_rotation *= lap_rotation;
+		local_rotation *= math::quaternionf(current.rotation) * math::quaternionf(begin.rotation).inverted();
+	}
+
+	//	親のグローバル空間へ
+	math::matrixf parent_transform = math::matrixf();
+	if (nodes[node_index].parent_index != model_resource::invalid_id)
+	{
+		parent_transform = math::matrixf(nodes[nodes[node_index].parent_index].global_transform);
+	}
+	math::vector3f global_translation = math::vector3f::transform_normal(math::vector3f(local_translation), parent_transform);
+	if (!clip.root_motion_xz)
+	{
+		global_translation.x = 0;
+		global_translation.z = 0;
+	}
+	if (!clip.root_motion_y)
+	{
+		global_translation.y = 0;
+	}
+
+	//	姿勢の移動量も破棄
+	math::vector3f global_position = math::vector3f::transform_normal(math::vector3f(current.translation), parent_transform);
+	if (clip.root_motion_xz)
+	{
+		global_position.x = 0;
+		global_position.z = 0;
+	}
+	if (clip.root_motion_y)
+	{
+		global_position.y = 0;
+	}
+	const math::float3 stripped = math::vector3f::transform_normal(global_position, parent_transform.inverted()).to_float3();
+
+	out.node = node_index;
+	out.translation = global_translation;
+	out.strip_translation = sub(current.translation, stripped);
+	if (clip.root_rotation)
+	{
+		out.rotation = local_rotation;
+		out.strip_rotation = math::quaternionf(begin.rotation) * math::quaternionf(current.rotation).inverted();
+	}
+	return true;
+}
+
+void model_object::apply_animator_root_motion(float elapsed_time)
+{
+	const animation::clip_list_ptr& clips = model_instance->get_clips();
+	if (!clips)
+		return;
+
+	//	w を正にそろえて重み付きで足す
+	const math::float4 identity = { 0, 0, 0, 1 };
+	const auto add_weighted = [](math::float4& sum, const math::float4& q, float weight)
+	{
+		const float signed_weight = q.w < 0.0f ? -weight : weight;
+		sum.x += q.x * signed_weight;
+		sum.y += q.y * signed_weight;
+		sum.z += q.z * signed_weight;
+		sum.w += q.w * signed_weight;
+	};
+	const auto normalize = [&](const math::float4& q)
+	{
+		const float length = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+		return length > FLT_EPSILON ? math::float4(q.x / length, q.y / length, q.z / length, q.w / length) : identity;
+	};
+
+	bool has_root_motion = false;
+	math::float3 translation_sum = { 0, 0, 0 };
+	math::float4 rotation_sum = { 0, 0, 0, 0 };
+	for (const animator::clip_play& play : animator_plays)
+	{
+		root_motion_sample sample;
+		const bool valid = play.clip < clips->size()
+			&& compute_root_motion((*clips)[play.clip], play.previous_time, play.current_time, play.loops, sample)
+			&& sample.node < animator_pose.nodes.size();
+		if (!valid)
+		{
+			add_weighted(rotation_sum, identity, play.weight);
+			continue;
+		}
+		has_root_motion = true;
+
+		//	移動量と回転量は重み付きで足す
+		translation_sum.x += sample.translation.x * play.weight;
+		translation_sum.y += sample.translation.y * play.weight;
+		translation_sum.z += sample.translation.z * play.weight;
+		add_weighted(rotation_sum, sample.rotation.to_float4(), play.weight);
+
+		//	姿勢から取り出した分を消す
+		model_instance::node_animation& node = animator_pose.nodes[sample.node];
+		node.translation.x -= sample.strip_translation.x * play.weight;
+		node.translation.y -= sample.strip_translation.y * play.weight;
+		node.translation.z -= sample.strip_translation.z * play.weight;
+
+		//	回転は重みの分だけ先頭の向きへ寄せる
+		math::float4 fix = { 0, 0, 0, 0 };
+		add_weighted(fix, identity, 1.0f - play.weight);
+		add_weighted(fix, sample.strip_rotation.to_float4(), play.weight);
+		node.rotation = (math::quaternionf(normalize(fix)) * math::quaternionf(node.rotation)).to_float4();
+	}
+	if (!has_root_motion)
+		return;
+
+	//	グローバル空間の移動をワールドへ変換して反映
+	apply_root_translation(math::vector3f(translation_sum), elapsed_time);
+	apply_root_rotation(normalize(rotation_sum), elapsed_time);
 }
 
 void model_object::apply_root_translation(const math::vector3f& global_translation, float delta_time)
@@ -573,29 +646,40 @@ void model_object::update_animator(float elapsed_time)
 	register_animator_debug();
 #endif	//	defined(USE_IMGUI)
 
-	//	アニメーターから姿勢取得
+	//	アニメーター更新
 	animator_instance->update(elapsed_time);
-	if (!animator_instance->evaluate(animator_pose))
+
+	//	クリップリスト取得
+	animator_instance->collect_clip_plays(animator_plays);
+
+	//	クリップが無ければ以降は行わない
+	if (animator_plays.empty())
 		return;
 
-	//	ルートモーション
-	const animation::root_motion& root = animator_pose.root;
-	if (root.node != animation::target::invalid_index)
+	//	アニメーションイベント
+	if (const animation::clip_list_ptr& clips = model_instance->get_clips())
 	{
-		//	ワールドへ変換して反映
-		apply_root_translation(math::vector3f(root.translation), elapsed_time);
-		apply_root_rotation(root.rotation, elapsed_time);
+		animator_events.dispatch(*clips, animator_plays);
 	}
 
-	//	ノード適応
-	std::swap(current_node_animations, animator_pose.nodes);
+	//	姿勢のブレンド
+	if (animator_blender->blend(animator_plays, animator_pose))
+	{
+		//	ルートモーション
+		apply_animator_root_motion(elapsed_time);
+
+		std::swap(current_node_animations, animator_pose.nodes);
+	}
+	//	姿勢ノード適応
 	model_instance->set_node_poses(current_node_animations);
 
 	//	モーフ適応
 	std::vector<model_instance::morph>& morphes = model_instance->get_morphes();
 	const size_t morph_count = (std::min)(morphes.size(), animator_pose.morphs.size());
 	for (size_t index = 0; index < morph_count; ++index)
+	{
 		morphes[index].weight = animator_pose.morphs[index];
+	}
 
 	dirty = true;
 }
