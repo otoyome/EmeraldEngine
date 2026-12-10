@@ -405,7 +405,7 @@ void world_renderer::collect(world& target)
 
 	//	スクリーン矩形は出力先に合わせる
 	const math::uint2 output_size = render_targets->output.get_size();
-	const math::float4 screen_rect = { 0.0f, 0.0f, static_cast<float>((std::max)(output_size.x, 1u)), static_cast<float>((std::max)(output_size.y, 1u)) };
+	const math::float4 screen_rect = { 0.0f, 0.0f, static_cast<float>(std::max(output_size.x, 1u)), static_cast<float>(std::max(output_size.y, 1u)) };
 	if (game_camera)
 		game_camera->get_parameters().screen_rect = screen_rect;
 

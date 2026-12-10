@@ -1946,7 +1946,7 @@ void shader_manager::check_shader_update_and_recompile()
 		check_cursor = 0;
 	}
 
-	const size_t end = (std::min)(check_snapshot.size(), check_cursor + check_per_tick);
+	const size_t end = std::min(check_snapshot.size(), check_cursor + check_per_tick);
 	for (; check_cursor < end; ++check_cursor)
 	{
 		auto ptr = check_snapshot[check_cursor].lock();

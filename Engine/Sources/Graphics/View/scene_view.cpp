@@ -93,5 +93,5 @@ void scene_view::fill_scene_constants(common_pipeline_states::scene_constants& c
 
 	//	˜Io‚Å‰æ–Ê‚Ì”’‚É‚È‚é•úŽË‹P“x‚ð”[“ü
 	const float exposure_scale = (state && state->get_exposure()) ? state->get_exposure()->exposure_scale.load() : exposure_controller{}.calculate_exposure_scale();
-	constants.exposure_white_radiance = 1.0f / (std::max)(exposure_scale * static_cast<float>(light_utility::luminous_efficacy), 1.0e-6f);
+	constants.exposure_white_radiance = 1.0f / std::max(exposure_scale * static_cast<float>(light_utility::luminous_efficacy), 1.0e-6f);
 }

@@ -16,9 +16,9 @@ namespace animator
 	//	アニメーションイベントの通知情報
 	struct event_args
 	{
-		const animation::clip& clip;							//	@tool	発行クリップ
-		size_t clip_index = animation::target::invalid_index;	//	@tool	発行クリップ番号
-		float clip_weight = 1.0f;								//	@tool	クリップの重み
+		const animation::clip& clip;							//	発行クリップ
+		size_t clip_index = animation::target::invalid_index;	//	発行クリップ番号
+		float clip_weight = 1.0f;								//	クリップの重み
 		const animation::event& event;							//	イベント本体
 	};
 
@@ -47,24 +47,24 @@ namespace animator
 		std::uint64_t id = 0;				//	識別ID
 	};
 
-	//	@tool	再生中のクリップ一覧から、通過したイベントを呼び出す
+	//	イベントディスパッチャー
 	class event_dispatcher
 	{
 	public:
 		event_dispatcher();
 
-		//	@tool	イベントリスナー登録
+		//	イベントリスナー登録
 		[[nodiscard]] event_listener listen(std::string_view function_name, event_handler handler);
 
-		//	@tool	通過したイベントを呼び出す(ステートごとに一番重いクリップのイベントだけ)
+		//	イベントを呼び出す
 		void dispatch(const animation::clip_list& clips, const std::vector<clip_play>& plays) const;
 
 	private:
-		//	@tool	前回から今回の間に、クリップ内の時間 event_time を通過したか
+		//	前回から今回の間に、クリップ内のイベント時間を通過したか
 		static bool has_passed(const clip_play& play, float event_time, float end_time);
 
 	private:
-		std::shared_ptr<event_table> table;	//	@tool	イベントハンドル
+		std::shared_ptr<event_table> table;	//	イベントハンドル
 	};
 
 }	//	namespace animator

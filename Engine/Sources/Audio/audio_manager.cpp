@@ -265,7 +265,7 @@ void audio_manager::set_volume(audio::sound_handle handle, float volume)
 	command item;
 	item.type = command::types::set_volume;
 	item.handle = handle;
-	item.value = (std::max)(volume, 0.0f);
+	item.value = std::max(volume, 0.0f);
 	commands.push_back(std::move(item));
 }
 
@@ -278,7 +278,7 @@ void audio_manager::set_pitch(audio::sound_handle handle, float pitch)
 	command item;
 	item.type = command::types::set_pitch;
 	item.handle = handle;
-	item.value = (std::max)(pitch, 0.01f);
+	item.value = std::max(pitch, 0.01f);
 	commands.push_back(std::move(item));
 }
 
@@ -557,8 +557,8 @@ void audio_manager::execute_play(command& item)
 		return;
 	}
 
-	ma_sound_set_volume(sound.get(), (std::max)(parameters.volume, 0.0f));
-	ma_sound_set_pitch(sound.get(), (std::max)(parameters.pitch, 0.01f));
+	ma_sound_set_volume(sound.get(), std::max(parameters.volume, 0.0f));
+	ma_sound_set_pitch(sound.get(), std::max(parameters.pitch, 0.01f));
 	ma_sound_set_looping(sound.get(), parameters.loop ? MA_TRUE : MA_FALSE);
 	if (parameters.fade_in_time > 0.0f)
 		ma_sound_set_fade_in_milliseconds(sound.get(), 0.0f, 1.0f, to_milliseconds(parameters.fade_in_time));

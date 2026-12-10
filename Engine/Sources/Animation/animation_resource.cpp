@@ -282,7 +282,7 @@ namespace
 		const float scale_error = (scale - math::vector3f(target.scale)).length();
 		const float translation_error = (translation - math::vector3f(target.translation)).length();
 		const float dot = std::fabs(rotation.dot(math::quaternionf(target.rotation)));
-		const float rotation_error = math::angle::to_degree(2.0f * std::acos((std::min)(dot, 1.0f)));
+		const float rotation_error = math::angle::to_degree(2.0f * std::acos(std::min(dot, 1.0f)));
 
 		//	1 ˆÈ‰º‚È‚ç‹–—e”ÍˆÍ“àA1 ‚ğ’´‚¦‚½‚ç”ÍˆÍŠO
 		return std::max({ normalize_reduce_error(scale_error, tolerance.scale),

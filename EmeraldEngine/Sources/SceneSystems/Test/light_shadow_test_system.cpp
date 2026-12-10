@@ -138,7 +138,7 @@ void light_shadow_test_system::deserialize(cereal::JSONInputArchive& archive)
 std::vector<std::shared_ptr<light_object>> light_shadow_test_system::create_ring_lights(const light_settings& settings)
 {
 	std::vector<std::shared_ptr<light_object>> lights;
-	const int count = (std::max)(settings.light_count, 0);
+	const int count = std::max(settings.light_count, 0);
 	const int spot_count = static_cast<int>(std::round(static_cast<float>(count) * settings.spot_ratio));
 	const double radius = system_units::convert_m_to_unit(static_cast<double>(settings.ring_radius));
 	const double height = system_units::convert_m_to_unit(static_cast<double>(settings.height));
@@ -146,7 +146,7 @@ std::vector<std::shared_ptr<light_object>> light_shadow_test_system::create_ring
 	for (int index = 0; index < count; ++index)
 	{
 		//	スポットライトと点光源を交互に近い並びにする
-		const bool spot = spot_count > 0 && (index * spot_count / (std::max)(count, 1)) != ((index + 1) * spot_count / (std::max)(count, 1));
+		const bool spot = spot_count > 0 && (index * spot_count / std::max(count, 1)) != ((index + 1) * spot_count / std::max(count, 1));
 
 		std::shared_ptr<light_object> object;
 		const std::string name = std::string(spot ? "spot_light_" : "point_light_") + std::to_string(index);
@@ -163,7 +163,7 @@ std::vector<std::shared_ptr<light_object>> light_shadow_test_system::create_ring
 				target->set_shadow_bias(static_cast<int>(bias_index), defaults.get_shadow_bias(static_cast<int>(bias_index)));
 		}
 
-		const math::float3 color = hue_to_color(static_cast<float>(index) / static_cast<float>((std::max)(count, 1)));
+		const math::float3 color = hue_to_color(static_cast<float>(index) / static_cast<float>(std::max(count, 1)));
 		target->set_color_mode(light::color_modes::color);
 		const math::vector3f rendering_color = color_space::convert_gamut(math::vector3f(color.x, color.y, color.z), color_space::gamuts::rec709, color_space::rendering_gamut);
 		target->set_color({ rendering_color[0], rendering_color[1], rendering_color[2] });
@@ -177,7 +177,7 @@ std::vector<std::shared_ptr<light_object>> light_shadow_test_system::create_ring
 		}
 
 		//	円周上に並べて、スポットライトは中心へ向ける
-		const double angle = math::constants<double>::pi * 2.0 * static_cast<double>(index) / static_cast<double>((std::max)(count, 1));
+		const double angle = math::constants<double>::pi * 2.0 * static_cast<double>(index) / static_cast<double>(std::max(count, 1));
 		const math::vector3d position(std::cos(angle) * radius, height, std::sin(angle) * radius);
 		object->set_local_translation(position);
 		if (spot)
@@ -343,7 +343,7 @@ void light_shadow_test_system::imgui_render()
 	changed |= ImGui::DragFloat("intensity (lm)", &settings.intensity, 10.0f, 0.0f, 100000.0f, "%.0f");
 	changed |= ImGui::SliderFloat("spot inner cone [deg]", &settings.spot_inner_cone, 0.0f, 89.0f);
 	changed |= ImGui::SliderFloat("spot outer cone [deg]", &settings.spot_outer_cone, 0.0f, 89.0f);
-	settings.spot_inner_cone = (std::min)(settings.spot_inner_cone, settings.spot_outer_cone);
+	settings.spot_inner_cone = std::min(settings.spot_inner_cone, settings.spot_outer_cone);
 
 	//	作り直しは再生中だけ
 	if (changed && !is_editing())

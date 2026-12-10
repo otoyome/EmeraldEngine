@@ -18,9 +18,9 @@ namespace
 	console_variable<float> min_screen_size_variable("r.light.min_screen_size", 0.002f, "画面上の大きさ（半径 / 画面の半分の高さ）がこれより小さいライトは描画しない", console_flags::user_setting);
 	console_variable<float> grid_cell_size_variable("r.light.grid_cell_size", system_units::convert_m_to_unit(32.0f), "ライト用の空間分割のセルの大きさ", console_flags::user_setting);
 	float get_max_draw_distance() { return max_draw_distance_variable.get(); }
-	float get_fade_ratio() { return (std::max)(fade_ratio_variable.get(), 1.0e-4f); }
-	float get_min_screen_size() { return (std::max)(min_screen_size_variable.get(), 0.0f); }
-	double get_grid_cell_size() { return (std::max)(static_cast<double>(grid_cell_size_variable.get()), 1.0e-3); }
+	float get_fade_ratio() { return std::max(fade_ratio_variable.get(), 1.0e-4f); }
+	float get_min_screen_size() { return std::max(min_screen_size_variable.get(), 0.0f); }
+	double get_grid_cell_size() { return std::max(static_cast<double>(grid_cell_size_variable.get()), 1.0e-3); }
 
 	//	これより多くのセルを跨ぐライトは空間分割に入れず常に候補にする
 	constexpr std::int64_t large_light_cell_count = 512;
@@ -449,7 +449,7 @@ void light_collector::insert_record(UINT id, light_record& record)
 
 	//	影響範囲の球が掛かるセルに入れる
 	const math::vector3d& position = pointer->get_position();
-	const double radius = (std::max)(static_cast<double>(pointer->get_range()), 0.0);
+	const double radius = std::max(static_cast<double>(pointer->get_range()), 0.0);
 	record.cell_min = to_cell(position - math::vector3d(radius, radius, radius));
 	record.cell_max = to_cell(position + math::vector3d(radius, radius, radius));
 
@@ -649,12 +649,12 @@ void light_collector::collect(light_container& container, const std::vector<ligh
 		//	距離による LOD
 		float light_max_distance = pointer->get_max_draw_distance();
 		if (limited)
-			light_max_distance = (light_max_distance > 0.0f) ? (std::min)(light_max_distance, max_draw_distance) : max_draw_distance;
+			light_max_distance = (light_max_distance > 0.0f) ? std::min(light_max_distance, max_draw_distance) : max_draw_distance;
 		if (light_max_distance > 0.0f)
 		{
 			if (edge_distance > light_max_distance)
 				continue;
-			fade = (std::min)(fade, math::saturate((light_max_distance - edge_distance) / (light_max_distance * fade_ratio)));
+			fade = std::min(fade, math::saturate((light_max_distance - edge_distance) / (light_max_distance * fade_ratio)));
 		}
 
 		//	画面上の大きさによる LOD
@@ -663,7 +663,7 @@ void light_collector::collect(light_container& container, const std::vector<ligh
 			const float screen_size = range / (static_cast<float>(distance) * view.tan_half_fov_y);
 			if (screen_size < min_screen_size)
 				continue;
-			fade = (std::min)(fade, math::saturate((screen_size - min_screen_size) / (min_screen_size * fade_ratio * 10.0f)));
+			fade = std::min(fade, math::saturate((screen_size - min_screen_size) / (min_screen_size * fade_ratio * 10.0f)));
 		}
 
 		//	視錐台カリング
@@ -687,6 +687,6 @@ void light_collector::collect(light_container& container, const std::vector<ligh
 	//	統計
 	last_statistics.total_lights = static_cast<UINT>(records.size());
 	last_statistics.candidate_lights = candidate_count;
-	last_statistics.visible_lights = static_cast<UINT>(container.lights.size() - (std::min)(container.lights.size(), directional_lights.size()));
+	last_statistics.visible_lights = static_cast<UINT>(container.lights.size() - std::min(container.lights.size(), directional_lights.size()));
 	last_statistics.occupied_cells = static_cast<UINT>(cells.size());
 }

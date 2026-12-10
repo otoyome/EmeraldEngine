@@ -2,6 +2,7 @@
 #include "System/state_graph.h"
 #include "system/misc.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <functional>
 #include <variant>
@@ -73,7 +74,7 @@ namespace state_graph
 		//	リクエスト登録
 		pending_request.valid = true;
 		pending_request.state = state;
-		pending_request.duration.value = (std::max)(duration.value, 0.0f);
+		pending_request.duration.value = std::max(duration.value, 0.0f);
 		return true;
 	}
 
@@ -432,6 +433,7 @@ namespace state_graph
 			if (const float* multiplier = owner.variables.get<float>(target.node->get_speed_variable()))
 				speed *= *multiplier;
 		}
+		speed = std::max(speed, 0.0f);
 
 		//	ブレンドウェイト更新
 		update_blend(target);
@@ -809,7 +811,7 @@ namespace state_graph
 		transition out;
 		out.target = convert_target(source.target, scope_machine);
 		out.exit_time = source.exit_time;
-		out.duration.value = (std::max)(source.duration.value, 0.0f);
+		out.duration.value = std::max(source.duration.value, 0.0f);
 		out.offset = source.offset;
 		out.can_transition_to_self = source.can_transition_to_self;
 		for (const auto& condition : source.conditions)

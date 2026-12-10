@@ -301,8 +301,8 @@ namespace math
 		rotation_axis_vector.normalize();
 
 		//	”¼Šp‚ÌŒöŽ®
-		T c = std::sqrt((std::max)(static_cast<T>(0), static_cast<T>(0.5) * (static_cast<T>(1) + cos_angle)));
-		T s = std::sqrt((std::max)(static_cast<T>(0), static_cast<T>(0.5) * (static_cast<T>(1) - cos_angle)));
+		T c = std::sqrt(std::max(static_cast<T>(0), static_cast<T>(0.5) * (static_cast<T>(1) + cos_angle)));
+		T s = std::sqrt(std::max(static_cast<T>(0), static_cast<T>(0.5) * (static_cast<T>(1) - cos_angle)));
 		return quaternion(rotation_axis_vector.x * s, rotation_axis_vector.y * s, rotation_axis_vector.z * s, c);
 	}
 

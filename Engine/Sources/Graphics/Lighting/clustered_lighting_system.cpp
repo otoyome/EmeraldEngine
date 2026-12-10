@@ -34,7 +34,7 @@ namespace
 	console_variable<bool> visualize_variable("r.clustered.visualize", false, "クラスターごとのライト数をヒートマップで表示する");
 	console_variable<float> visualize_max_variable("r.clustered.visualize_max", 32.0f, "ヒートマップで最大色になるライト数");
 	bool get_visualize() { return visualize_variable.get(); }
-	float get_visualize_max() { return (std::max)(visualize_max_variable.get(), 1.0f); }
+	float get_visualize_max() { return std::max(visualize_max_variable.get(), 1.0f); }
 #else	//	defined(USE_IMGUI)
 	bool get_visualize() { return false; }
 	float get_visualize_max() { return 32.0f; }
@@ -262,8 +262,8 @@ void clustered_lighting_system::setup_frame(const render_data_context& render_da
 	light_count = static_cast<UINT>(lights.size());
 
 	//	クラスター数算出
-	const float screen_width = (std::max)(scene.viewport_rect.z - scene.viewport_rect.x, 1.0f);
-	const float screen_height = (std::max)(scene.viewport_rect.w - scene.viewport_rect.y, 1.0f);
+	const float screen_width = std::max(scene.viewport_rect.z - scene.viewport_rect.x, 1.0f);
+	const float screen_height = std::max(scene.viewport_rect.w - scene.viewport_rect.y, 1.0f);
 	const math::uint3 cluster_count(
 		(static_cast<UINT>(screen_width) + tile_size - 1) / tile_size,
 		(static_cast<UINT>(screen_height) + tile_size - 1) / tile_size,
@@ -283,11 +283,11 @@ void clustered_lighting_system::setup_frame(const render_data_context& render_da
 	}
 
 	//	奥行き分割距離算出
-	const float cluster_near = (std::max)(scene.camera_clip_distance.x, 1.0e-4f);
+	const float cluster_near = std::max(scene.camera_clip_distance.x, 1.0e-4f);
 	float cluster_far = get_far();
 	if (std::isfinite(scene.camera_clip_distance.y))
-		cluster_far = (std::min)(cluster_far, scene.camera_clip_distance.y);
-	cluster_far = (std::max)(cluster_far, cluster_near * 2.0f);
+		cluster_far = std::min(cluster_far, scene.camera_clip_distance.y);
+	cluster_far = std::max(cluster_far, cluster_near * 2.0f);
 
 	constants = {};
 	constants.cluster_count = cluster_count;
@@ -326,7 +326,7 @@ void clustered_lighting_system::build(graphics_context& context)
 	dc->CSSetConstantBuffers(common_pipeline_states::scene_cbv_index, 1, constant_buffers);
 	dc->CSSetConstantBuffers(clustered_cbv_index, 1, constant_buffer.GetAddressOf());
 
-	const UINT light_group_x = (std::min)(light_count, dispatch_width);
+	const UINT light_group_x = std::min(light_count, dispatch_width);
 	const UINT light_group_y = (light_count + dispatch_width - 1) / dispatch_width;
 
 	//	クラスターの範囲

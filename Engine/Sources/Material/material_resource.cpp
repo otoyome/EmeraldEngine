@@ -230,7 +230,7 @@ void material_resource::duplicate(material_resource& material) const
 		if (it == material.shader_resources.end())
 			continue;
 
-		const std::size_t count = (std::min)(source.resources.size(), it->second.resources.size());
+		const std::size_t count = std::min(source.resources.size(), it->second.resources.size());
 		for (std::size_t index = 0; index < count; ++index)
 		{
 			const auto& asset = source.resources[index].asset;

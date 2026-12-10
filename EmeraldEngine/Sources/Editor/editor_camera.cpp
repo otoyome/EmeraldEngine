@@ -118,7 +118,7 @@ void editor_camera_object::debug_update(float elapsed_time)
 
 			//	マウス座標はクライアント座標なので、クライアント領域の大きさを基準にする
 			const math::int2 client_size = mouse::instance()->get_client_size();
-			data.viewport_size = { static_cast<float>((std::max)(client_size.x, 1)), static_cast<float>((std::max)(client_size.y, 1)) };
+			data.viewport_size = { static_cast<float>(std::max(client_size.x, 1)), static_cast<float>(std::max(client_size.y, 1)) };
 		}
 		//	通知
 		core::signals::broadcaster& target = get_context().get_broadcaster();

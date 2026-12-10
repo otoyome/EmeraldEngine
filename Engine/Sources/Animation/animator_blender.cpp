@@ -63,7 +63,7 @@ bool animator::blender::blend(const std::vector<clip_play>& plays, animation::po
 		//	ÉmÅ[Éh
 		sample_pose = rest_pose;
 		clip.compute_animation(sample_pose, play.current_time);
-		const size_t count = (std::min)(rest_pose.size(), sample_pose.size());
+		const size_t count = std::min(rest_pose.size(), sample_pose.size());
 		for (size_t index = 0; index < count; ++index)
 		{
 			const animation::node& sample = sample_pose[index];

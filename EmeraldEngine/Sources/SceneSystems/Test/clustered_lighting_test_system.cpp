@@ -158,10 +158,10 @@ void clustered_lighting_test_system::regenerate_lights()
 	std::mt19937 random(seed_sequence);
 	std::uniform_real_distribution<double> random_01(0.0, 1.0);
 
-	const int count = (std::max)(settings.light_count, 0);
+	const int count = std::max(settings.light_count, 0);
 
 	//	格子に分けて各マスに1つずつ置く
-	const int grid = (std::max)(1, static_cast<int>(std::ceil(std::sqrt(static_cast<double>((std::max)(count, 1))))));
+	const int grid = std::max(1, static_cast<int>(std::ceil(std::sqrt(static_cast<double>(std::max(count, 1))))));
 	std::vector<int> cell_order(static_cast<size_t>(grid * grid));
 	for (int index = 0; index < static_cast<int>(cell_order.size()); ++index)
 		cell_order[static_cast<size_t>(index)] = index;
@@ -384,7 +384,7 @@ void clustered_lighting_test_system::imgui_render()
 	changed |= ImGui::SliderFloat("spot inner cone [deg]", &settings.spot_inner_cone, 0.0f, 89.0f);
 	changed |= ImGui::SliderFloat("spot outer cone [deg]", &settings.spot_outer_cone, 0.0f, 89.0f);
 	changed |= ImGui::DragInt("seed", &settings.seed);
-	settings.spot_inner_cone = (std::min)(settings.spot_inner_cone, settings.spot_outer_cone);
+	settings.spot_inner_cone = std::min(settings.spot_inner_cone, settings.spot_outer_cone);
 
 	//	作り直しは再生中だけ
 	if (changed && !is_editing())

@@ -259,7 +259,7 @@ bool render_data::check_display_color_space(bool enable_hdr)
 		if (data.peak_nits <= 0.0f)
 			data.peak_nits = hdr_default_peak_nits;
 		if (data.full_frame_nits <= 0.0f)
-			data.full_frame_nits = (std::min)(hdr_default_full_frame_nits, data.peak_nits);
+			data.full_frame_nits = std::min(hdr_default_full_frame_nits, data.peak_nits);
 		if (data.sdr_white_nits <= 0.0f)
 			data.sdr_white_nits = sdr_reference_white_nits;
 	}

@@ -169,7 +169,7 @@ void occlusion_culling_system::update(graphics_context& context, hiz_buffer& hiz
 		[result = latest_result, serial, unique_ids = std::move(unique_ids)](const void* data, UINT size_in_bytes)
 		{
 			const UINT* v = static_cast<const UINT*>(data);
-			const size_t n = (std::min)(unique_ids.size(), static_cast<size_t>(size_in_bytes / sizeof(UINT)));
+			const size_t n = std::min(unique_ids.size(), static_cast<size_t>(size_in_bytes / sizeof(UINT)));
 
 			std::lock_guard<std::mutex> lock(result->mutex);
 			if (serial < result->serial)

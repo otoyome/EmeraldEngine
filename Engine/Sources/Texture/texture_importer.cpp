@@ -261,12 +261,12 @@ bool texture_importer::resize(DirectX::ScratchImage& image, const texture_import
 	std::size_t width = meta_data.width;
 	std::size_t height = meta_data.height;
 
-	const std::size_t longest = (std::max)(width, height);
+	const std::size_t longest = std::max(width, height);
 	if (settings.max_resolution > 0 && longest > settings.max_resolution)
 	{
 		const double scale = static_cast<double>(settings.max_resolution) / static_cast<double>(longest);
-		width = (std::max)(std::size_t{ 1 }, static_cast<std::size_t>(std::lround(width * scale)));
-		height = (std::max)(std::size_t{ 1 }, static_cast<std::size_t>(std::lround(height * scale)));
+		width = std::max(std::size_t{ 1 }, static_cast<std::size_t>(std::lround(width * scale)));
+		height = std::max(std::size_t{ 1 }, static_cast<std::size_t>(std::lround(height * scale)));
 	}
 
 	//	BC Œ`®‚ÍÅãˆÊ‚Ì•‚Æ‚‚³‚ª 4 ‚Ì”{”‚Å‚È‚¢‚Æ‚¢‚¯‚È‚¢

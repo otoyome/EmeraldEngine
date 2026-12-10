@@ -105,8 +105,8 @@ void texture_editor_window::imgui_render_preview()
 	if (value->is_flag(texture::flags::cube_map) || graphics_utility::is_int_format(desc.Format))
 		return;
 
-	const float size = (std::min)(ImGui::GetContentRegionAvail().x, 384.0f);
-	const float aspect = static_cast<float>(desc.Width) / static_cast<float>((std::max)(desc.Height, 1u));
+	const float size = std::min(ImGui::GetContentRegionAvail().x, 384.0f);
+	const float aspect = static_cast<float>(desc.Width) / static_cast<float>(std::max(desc.Height, 1u));
 	const ImVec2 extent = aspect >= 1.0f ? ImVec2(size, size / aspect) : ImVec2(size * aspect, size);
 	ImGui::Image(imgui_texture_keeper::instance()->keep(value), extent);
 }
@@ -145,7 +145,7 @@ void texture_editor_window::imgui_render_settings()
 	ImGui::Combo("filter", editing.filter);
 	int max_resolution = static_cast<int>(editing.max_resolution);
 	if (ImGui::DragInt("max resolution (0=unlimited)", &max_resolution, 16.0f, 0, 16384))
-		editing.max_resolution = static_cast<std::uint32_t>((std::max)(max_resolution, 0));
+		editing.max_resolution = static_cast<std::uint32_t>(std::max(max_resolution, 0));
 }
 
 void texture_editor_window::imgui_render_sampler()

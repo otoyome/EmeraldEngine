@@ -999,7 +999,7 @@ namespace
 	//	球(中心は高さ radius)
 	void build_sphere(primitive_geometry& geometry, float radius, UINT segments)
 	{
-		const UINT rings = (std::max)(segments / 2, 2u);
+		const UINT rings = std::max(segments / 2, 2u);
 		std::vector<UINT> grid((rings + 1) * (segments + 1));
 		for (UINT ring = 0; ring <= rings; ++ring)
 		{
@@ -1112,7 +1112,7 @@ namespace
 
 void model_resource_utility::generate_primitive_model(model_resource& resource, primitive_shapes shape, float size, UINT segments)
 {
-	segments = (std::max)(segments, 3u);
+	segments = std::max(segments, 3u);
 
 	primitive_geometry geometry;
 	switch (shape)
@@ -1176,8 +1176,8 @@ void model_resource_utility::generate_primitive_model(model_resource& resource, 
 			positions[index] = vertex.position;
 			normals[index] = vertex.normal;
 			texcoords[index] = vertex.texcoord;
-			mesh.bounds_min = { (std::min)(mesh.bounds_min.x, vertex.position.x), (std::min)(mesh.bounds_min.y, vertex.position.y), (std::min)(mesh.bounds_min.z, vertex.position.z) };
-			mesh.bounds_max = { (std::max)(mesh.bounds_max.x, vertex.position.x), (std::max)(mesh.bounds_max.y, vertex.position.y), (std::max)(mesh.bounds_max.z, vertex.position.z) };
+			mesh.bounds_min = { std::min(mesh.bounds_min.x, vertex.position.x), std::min(mesh.bounds_min.y, vertex.position.y), std::min(mesh.bounds_min.z, vertex.position.z) };
+			mesh.bounds_max = { std::max(mesh.bounds_max.x, vertex.position.x), std::max(mesh.bounds_max.y, vertex.position.y), std::max(mesh.bounds_max.z, vertex.position.z) };
 		}
 
 		//	gltf 変換と同じく、シェーダーが参照する分は全て埋めておく

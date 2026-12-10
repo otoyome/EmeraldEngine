@@ -79,7 +79,7 @@ MATH_TEST_TYPED(utility_scalar)
 	{
 		const T value = rand_range(static_cast<T>(-2), static_cast<T>(3));
 		CHECK(value >= -2 && value <= 3);
-		max_random = (std::max)(max_random, value);
+		max_random = std::max(max_random, value);
 	}
 	//	@tool 範囲の上側まで値が出る（RAND_MAX が小さい環境で範囲の一部しか返さない不具合の確認）
 	CHECK(max_random > static_cast<T>(2));

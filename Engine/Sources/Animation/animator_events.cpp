@@ -106,15 +106,12 @@ bool animator::event_dispatcher::has_passed(const clip_play& play, float event_t
 	const float previous = play.previous_time;
 	const float current = play.current_time;
 
-	//	@tool	1周以上回った
 	if (play.loops >= 2)
 		return true;
 
-	//	@tool	先頭に戻った(前回→終端 + 先頭→今回)
 	if (play.loops == 1)
 		return previous <= event_time || event_time < current;
 
-	//	@tool	順再生(ループしないクリップは終端で止まるので、終端に着いた時は終端のイベントも通過とする)
 	if (current > previous)
 		return (previous <= event_time && event_time < current) || (current >= end_time && event_time >= end_time);
 
@@ -126,7 +123,7 @@ void animator::event_dispatcher::dispatch(const animation::clip_list& clips, con
 	if (table->handlers.empty())
 		return;
 
-	//	@tool	ステートごとに一番重いクリップを選ぶ
+	//	ステートごとに一番重いクリップを選ぶ
 	//	@remainder	この辺りもうすこし検証が必要
 	for (size_t index = 0; index < plays.size(); ++index)
 	{
@@ -140,7 +137,7 @@ void animator::event_dispatcher::dispatch(const animation::clip_list& clips, con
 		if (!strongest)
 			continue;
 
-		//	@tool	通過イベントの処理
+		//	通過イベントの処理
 		const animation::clip& clip = clips[play.clip];
 		for (const animation::event& event : clip.events)
 		{

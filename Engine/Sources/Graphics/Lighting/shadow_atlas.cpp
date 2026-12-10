@@ -20,9 +20,9 @@ namespace
 	bool get_enable() { return enable_variable.get(); }
 	UINT get_resolution() { return static_cast<UINT>(std::clamp(resolution_variable.get(), 64, 4096)); }
 	UINT get_slices() { return static_cast<UINT>(std::clamp(slices_variable.get(), 6, 2048)); }
-	UINT get_max_lights_value() { return static_cast<UINT>((std::max)(max_lights_variable.get(), 0)); }
+	UINT get_max_lights_value() { return static_cast<UINT>(std::max(max_lights_variable.get(), 0)); }
 	bool get_cache() { return cache_variable.get(); }
-	std::uint64_t get_keep_frames() { return static_cast<std::uint64_t>((std::max)(keep_frames_variable.get(), 0)); }
+	std::uint64_t get_keep_frames() { return static_cast<std::uint64_t>(std::max(keep_frames_variable.get(), 0)); }
 
 	shadow_atlas::statistics last_statistics;
 }

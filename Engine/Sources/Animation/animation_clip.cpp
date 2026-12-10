@@ -45,12 +45,12 @@ namespace
 		const float key_length = source.get_key_end_time() - key_start_time;
 
 		time_map out;
-		const size_t count = (std::max)(static_cast<size_t>(std::ceil(source.end_time / sampling_rate)), static_cast<size_t>(1));
+		const size_t count = std::max(static_cast<size_t>(std::ceil(source.end_time / sampling_rate)), static_cast<size_t>(1));
 		out.playback_times.reserve(count + 1);
 		out.key_times.reserve(count + 1);
 		for (size_t index = 0; index <= count; ++index)
 		{
-			const float playback_time = (std::min)(static_cast<float>(index) * sampling_rate, source.end_time);
+			const float playback_time = std::min(static_cast<float>(index) * sampling_rate, source.end_time);
 			const float playback_rate = playback_time / source.end_time;
 			const float key_rate = is_time_curve ? source.time_curve.calculate_time(playback_rate) : playback_rate;
 			const float key_time = key_start_time + key_rate * key_length;

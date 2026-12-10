@@ -211,7 +211,7 @@ void sound_bank_editor_window::imgui_render_cue_list()
 	if (ImGui::Button("remove"))
 	{
 		cues.erase(cues.begin() + selected_cue);
-		selected_cue = (std::min)(selected_cue, static_cast<int>(cues.size()) - 1);
+		selected_cue = std::min(selected_cue, static_cast<int>(cues.size()) - 1);
 		dirty = true;
 	}
 	ImGui::EndDisabled();

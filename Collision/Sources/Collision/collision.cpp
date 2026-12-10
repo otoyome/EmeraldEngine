@@ -40,9 +40,9 @@ void intersect_data::clear()
 
 void intersect_data::swap(intersect_data& other) noexcept
 {
-	const std::size_t this_inline_count = (std::min)(count, inline_capacity);
-	const std::size_t other_inline_count = (std::min)(other.count, inline_capacity);
-	const std::size_t common_count = (std::min)(this_inline_count, other_inline_count);
+	const std::size_t this_inline_count = std::min(count, inline_capacity);
+	const std::size_t other_inline_count = std::min(other.count, inline_capacity);
+	const std::size_t common_count = std::min(this_inline_count, other_inline_count);
 	for (std::size_t index = 0; index < common_count; ++index)
 		std::swap(inline_storage.items[index], other.inline_storage.items[index]);
 	for (std::size_t index = common_count; index < this_inline_count; ++index)

@@ -10,22 +10,12 @@ namespace
 
 bool state_graph::state_clock::has_passed(double position, bool is_repeat) const
 {
+	if (normalized <= previous_normalized)
+		return false;
+
 	const double local = position - std::floor(position);
-
-	if (normalized > previous_normalized)
-	{
-		const double target = is_repeat ? std::ceil(previous_normalized - local) + local : position;
-		return previous_normalized <= target && target < normalized;
-	}
-
-	//	‹tÄ¶
-	if (normalized < previous_normalized)
-	{
-		const double target = is_repeat ? std::floor(previous_normalized - local) + local : position;
-		return normalized < target && target <= previous_normalized;
-	}
-
-	return false;
+	const double target = is_repeat ? std::ceil(previous_normalized - local) + local : position;
+	return previous_normalized <= target && target < normalized;
 }
 
 void state_graph::state_clock::reset(normalized_time start_time)

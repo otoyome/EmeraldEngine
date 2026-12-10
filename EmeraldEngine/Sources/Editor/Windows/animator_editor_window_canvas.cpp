@@ -340,16 +340,16 @@ void animator_editor_window::frame_all(const ImVec2& size)
 	ImVec2 maximum(-FLT_MAX, -FLT_MAX);
 	for (const view_node& node : nodes)
 	{
-		minimum.x = (std::min)(minimum.x, node.position.x);
-		minimum.y = (std::min)(minimum.y, node.position.y);
-		maximum.x = (std::max)(maximum.x, node.position.x + node.size.x);
-		maximum.y = (std::max)(maximum.y, node.position.y + node.size.y);
+		minimum.x = std::min(minimum.x, node.position.x);
+		minimum.y = std::min(minimum.y, node.position.y);
+		maximum.x = std::max(maximum.x, node.position.x + node.size.x);
+		maximum.y = std::max(maximum.y, node.position.y + node.size.y);
 	}
 
 	constexpr float margin = 80.0f;
 	const float width = maximum.x - minimum.x + margin * 2.0f;
 	const float height = maximum.y - minimum.y + margin * 2.0f;
-	zoom = std::clamp((std::min)(size.x / width, size.y / height), zoom_min, 1.0f);
+	zoom = std::clamp(std::min(size.x / width, size.y / height), zoom_min, 1.0f);
 
 	const ImVec2 center = scale(add(minimum, maximum), 0.5f);
 	scroll = sub(scale(size, 0.5f / zoom), center);
@@ -399,8 +399,8 @@ void animator_editor_window::imgui_render_canvas()
 
 	canvas_origin = ImGui::GetCursorScreenPos();
 	canvas_size = ImGui::GetContentRegionAvail();
-	canvas_size.x = (std::max)(canvas_size.x, 50.0f);
-	canvas_size.y = (std::max)(canvas_size.y, 50.0f);
+	canvas_size.x = std::max(canvas_size.x, 50.0f);
+	canvas_size.y = std::max(canvas_size.y, 50.0f);
 
 	ImGui::InvisibleButton("canvas", canvas_size, ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
 	const bool hovered = ImGui::IsItemHovered();
@@ -1029,7 +1029,7 @@ void animator_editor_window::draw_node(ImDrawList* draw_list, const view_node& n
 	const ImVec2 text_size = font->CalcTextSizeA(font_size, FLT_MAX, 0.0f, node.label.c_str());
 	const ImVec2 position((minimum.x + maximum.x - text_size.x) * 0.5f, (minimum.y + maximum.y - text_size.y) * 0.5f);
 	const ImVec4 clip(minimum.x + 2.0f, minimum.y, maximum.x - 2.0f, maximum.y);
-	draw_list->AddText(font, font_size, ImVec2((std::max)(position.x, minimum.x + 4.0f), position.y), IM_COL32(255, 255, 255, 255), node.label.c_str(), nullptr, 0.0f, &clip);
+	draw_list->AddText(font, font_size, ImVec2(std::max(position.x, minimum.x + 4.0f), position.y), IM_COL32(255, 255, 255, 255), node.label.c_str(), nullptr, 0.0f, &clip);
 }
 
 void animator_editor_window::draw_edge(ImDrawList* draw_list, const view_edge& edge, bool selected, bool hovered) const

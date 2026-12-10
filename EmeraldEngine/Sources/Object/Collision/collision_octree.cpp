@@ -24,7 +24,7 @@ void collision_octree::reset(const aabb& world_bounds, int depth_limit)
 {
 	nodes.clear();
 	entry_count = 0;
-	max_depth = (std::max)(depth_limit, 0);
+	max_depth = std::max(depth_limit, 0);
 
 	math::double3 center
 	{
@@ -34,9 +34,9 @@ void collision_octree::reset(const aabb& world_bounds, int depth_limit)
 	};
 
 	double half = min_root_half;
-	half = (std::max)(half, (world_bounds.max.x - world_bounds.min.x) * 0.5);
-	half = (std::max)(half, (world_bounds.max.y - world_bounds.min.y) * 0.5);
-	half = (std::max)(half, (world_bounds.max.z - world_bounds.min.z) * 0.5);
+	half = std::max(half, (world_bounds.max.x - world_bounds.min.x) * 0.5);
+	half = std::max(half, (world_bounds.max.y - world_bounds.min.y) * 0.5);
+	half = std::max(half, (world_bounds.max.z - world_bounds.min.z) * 0.5);
 
 	nodes.reserve(64);
 	allocate_node(center, half);

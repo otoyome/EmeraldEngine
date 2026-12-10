@@ -397,7 +397,7 @@ void animator_editor_window::render_window(std::shared_ptr<editor_items::context
 
 			//	中央: グラフ
 			constexpr float inspector_width = 340.0f;
-			const float graph_width = (std::max)(200.0f, ImGui::GetContentRegionAvail().x - inspector_width);
+			const float graph_width = std::max(200.0f, ImGui::GetContentRegionAvail().x - inspector_width);
 			if (ImGui::BeginChild("graph", ImVec2(graph_width, 0.0f), ImGuiChildFlags_Borders | ImGuiChildFlags_ResizeX, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoMove))
 				imgui_render_canvas();
 			ImGui::EndChild();
@@ -501,7 +501,7 @@ void animator_editor_window::imgui_render_layers()
 	if (ImGui::Button("delete layer"))
 	{
 		animator_graph_edit::remove_layer(editing, current_layer);
-		current_layer = (std::min)(current_layer, graph.layers.size() - 1);
+		current_layer = std::min(current_layer, graph.layers.size() - 1);
 		machine_path.clear();
 		selection = {};
 		request_frame_all = true;
@@ -734,7 +734,7 @@ void animator_editor_window::imgui_render_state_inspector(id state_index)
 		ImGui::TextColored(error_color, "name is duplicated in this machine");
 	if (ImGui::InputTextUtf8("tag", state.tag))
 		notify_changed();
-	if (ImGui::DragFloat("speed", &state.speed, 0.01f, -10.0f, 10.0f, "%.2f"))
+	if (ImGui::DragFloat("speed", &state.speed, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp))
 		notify_changed();
 	if (select_float_variable("speed parameter", state.speed_variable))
 		notify_changed();
@@ -904,8 +904,8 @@ void animator_editor_window::draw_blend_tree_diagram(id tree_index)
 
 	//	図の領域
 	const float line_height = ImGui::GetTextLineHeight();
-	const float width = (std::max)(ImGui::GetContentRegionAvail().x, 120.0f);
-	const float height = two_dimension ? (std::min)(width, 300.0f) : 70.0f + line_height * 2.0f;
+	const float width = std::max(ImGui::GetContentRegionAvail().x, 120.0f);
+	const float height = two_dimension ? std::min(width, 300.0f) : 70.0f + line_height * 2.0f;
 	const ImVec2 origin = ImGui::GetCursorScreenPos();
 	const ImVec2 corner(origin.x + width, origin.y + height);
 	ImGui::InvisibleButton("##blend_diagram", ImVec2(width, height));
@@ -919,10 +919,10 @@ void animator_editor_window::draw_blend_tree_diagram(id tree_index)
 		ImVec4 range(FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX);
 		for (const data::blend_point& point : tree.points)
 		{
-			range.x = (std::min)(range.x, point.position.x);
-			range.y = (std::min)(range.y, point.position.y);
-			range.z = (std::max)(range.z, point.position.x);
-			range.w = (std::max)(range.w, point.position.y);
+			range.x = std::min(range.x, point.position.x);
+			range.y = std::min(range.y, point.position.y);
+			range.z = std::max(range.z, point.position.x);
+			range.w = std::max(range.w, point.position.y);
 		}
 		if (tree.points.empty())
 			range = ImVec4(-1.0f, -1.0f, 1.0f, 1.0f);
@@ -939,14 +939,14 @@ void animator_editor_window::draw_blend_tree_diagram(id tree_index)
 		//	2D は縦横同じ縮尺にして、ポイントが全部入る正方形にする
 		const float center_x = (blend_view_range.x + blend_view_range.z) * 0.5f;
 		const float center_y = (blend_view_range.y + blend_view_range.w) * 0.5f;
-		float half = (std::max)(blend_view_range.z - blend_view_range.x, blend_view_range.w - blend_view_range.y) * 0.5f;
+		float half = std::max(blend_view_range.z - blend_view_range.x, blend_view_range.w - blend_view_range.y) * 0.5f;
 		if (half < 0.001f)
 			half = 1.0f;
 		half *= 1.2f;
 		view_min = ImVec2(center_x - half, center_y - half);
 		view_max = ImVec2(center_x + half, center_y + half);
 
-		const float side = (std::min)(width, height) - 16.0f;
+		const float side = std::min(width, height) - 16.0f;
 		plot_min = ImVec2(origin.x + (width - side) * 0.5f, origin.y + (height - side) * 0.5f);
 		plot_max = ImVec2(plot_min.x + side, plot_min.y + side);
 	}

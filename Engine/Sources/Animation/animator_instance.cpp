@@ -94,7 +94,7 @@ void animator::instance::collect_clip_plays(std::vector<clip_play>& out) const
 			if (!clip || weight <= 0.0f)
 				return;
 
-			const auto clip_time = [&](double normalized) { return std::clamp(state.compute_clip_time(normalized, clip->end_time), 0.0f, (std::max)(clip->end_time, 0.0f)); };
+			const auto clip_time = [&](double normalized) { return std::clamp(state.compute_clip_time(normalized, clip->end_time), 0.0f, std::max(clip->end_time, 0.0f)); };
 			const double previous_normalized = active.clock.get_previous_normalized_time();
 			const double current_normalized = active.clock.get_normalized_time();
 

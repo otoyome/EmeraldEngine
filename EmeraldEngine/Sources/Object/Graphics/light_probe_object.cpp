@@ -145,7 +145,7 @@ void light_probe_object::imgui_render_core()
 	//	‹­‚³
 	float intensity = get_intensity();
 	if (ImGui::DragFloat("intensity (nit)", &intensity, 10.0f, 0.0f, FLT_MAX, "%.1f"))
-		set_intensity((std::max)(intensity, 0.0f));
+		set_intensity(std::max(intensity, 0.0f));
 	math::float3 color = get_color();
 	if (ImGui::ColorEditGamut3("color", &color.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR))
 		set_color(color);

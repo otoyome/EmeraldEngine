@@ -453,7 +453,7 @@ bool ImGui::ColorEditGamut3(const char* label, float color[3], ImGuiColorEditFla
 	};
 
 	const ImGuiStyle& style = GetStyle();
-	const float values_width = (std::max)(CalcItemWidth() - GetFrameHeight() - style.ItemInnerSpacing.x, GetFontSize() * 6.0f);
+	const float values_width = std::max(CalcItemWidth() - GetFrameHeight() - style.ItemInnerSpacing.x, GetFontSize() * 6.0f);
 
 	//	見本とピッカー(表示は sRGB。表示色域の外は切り詰めて見せる)
 	const math::vector3f display_linear = color_space::convert_gamut(value, value_gamut, color_space::gamuts::rec709);

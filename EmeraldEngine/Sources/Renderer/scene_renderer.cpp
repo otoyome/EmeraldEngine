@@ -122,9 +122,9 @@ namespace
 			const auto& draw_data = mesh_container.draw_datas[draw_index];
 			const auto& buffer_data = mesh_container.draw_items[draw_data.buffer_index];
 
-			const float dx = (std::max)((std::max)(buffer_data.bounds_min.x - light.position.x, light.position.x - buffer_data.bounds_max.x), 0.0f);
-			const float dy = (std::max)((std::max)(buffer_data.bounds_min.y - light.position.y, light.position.y - buffer_data.bounds_max.y), 0.0f);
-			const float dz = (std::max)((std::max)(buffer_data.bounds_min.z - light.position.z, light.position.z - buffer_data.bounds_max.z), 0.0f);
+			const float dx = std::max(std::max(buffer_data.bounds_min.x - light.position.x, light.position.x - buffer_data.bounds_max.x), 0.0f);
+			const float dy = std::max(std::max(buffer_data.bounds_min.y - light.position.y, light.position.y - buffer_data.bounds_max.y), 0.0f);
+			const float dz = std::max(std::max(buffer_data.bounds_min.z - light.position.z, light.position.z - buffer_data.bounds_max.z), 0.0f);
 			if (dx * dx + dy * dy + dz * dz > range_square)
 				continue;
 
@@ -609,7 +609,7 @@ void deffered_lighting_renderer::render(renderer_context& context)
 			if (light.type != light_type::point && light.type != light_type::spot)
 				continue;
 			const float distance = (math::vector3f(light.position) - camera).length();
-			candidates.push_back({ &light, light.range / (std::max)(distance, light.range * 0.1f) });
+			candidates.push_back({ &light, light.range / std::max(distance, light.range * 0.1f) });
 		}
 		std::stable_sort(candidates.begin(), candidates.end(), [](const atlas_candidate& l, const atlas_candidate& r) { return l.priority > r.priority; });
 

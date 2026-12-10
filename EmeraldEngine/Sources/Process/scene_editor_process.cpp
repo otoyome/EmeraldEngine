@@ -47,8 +47,8 @@ namespace
 	world_settings make_editor_world_settings()
 	{
 		world_settings result;
-		result.effects.emitter_max = static_cast<UINT>((std::max)(editor_effect_emitter_max_variable.get(), 1));
-		result.effects.particle_max = static_cast<UINT>((std::max)(editor_effect_particle_max_variable.get(), 1));
+		result.effects.emitter_max = static_cast<UINT>(std::max(editor_effect_emitter_max_variable.get(), 1));
+		result.effects.particle_max = static_cast<UINT>(std::max(editor_effect_particle_max_variable.get(), 1));
 		result.embedded = true;	//	エディターのビューポートに映す
 		return result;
 	}

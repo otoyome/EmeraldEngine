@@ -106,7 +106,7 @@ bool asset_thumbnail_cache::make_thumbnail(const DirectX::ScratchImage& source, 
 	const auto& meta_data = source.GetMetadata();
 	std::size_t mip = 0;
 	while (mip + 1 < meta_data.mipLevels &&
-		(std::max)((std::max)(meta_data.width >> (mip + 1), std::size_t{ 1 }), (std::max)(meta_data.height >> (mip + 1), std::size_t{ 1 })) >= thumbnail_size)
+		std::max(std::max(meta_data.width >> (mip + 1), std::size_t{ 1 }), std::max(meta_data.height >> (mip + 1), std::size_t{ 1 })) >= thumbnail_size)
 		++mip;
 
 	const DirectX::Image* image = source.GetImage(mip, 0, 0);
@@ -125,12 +125,12 @@ bool asset_thumbnail_cache::make_thumbnail(const DirectX::ScratchImage& source, 
 	}
 
 	const auto& work_data = work.GetMetadata();
-	const std::size_t longest = (std::max)(work_data.width, work_data.height);
+	const std::size_t longest = std::max(work_data.width, work_data.height);
 	if (longest > thumbnail_size)
 	{
 		const double scale = static_cast<double>(thumbnail_size) / static_cast<double>(longest);
-		const std::size_t width = (std::max)(std::size_t{ 1 }, static_cast<std::size_t>(std::lround(work_data.width * scale)));
-		const std::size_t height = (std::max)(std::size_t{ 1 }, static_cast<std::size_t>(std::lround(work_data.height * scale)));
+		const std::size_t width = std::max(std::size_t{ 1 }, static_cast<std::size_t>(std::lround(work_data.width * scale)));
+		const std::size_t height = std::max(std::size_t{ 1 }, static_cast<std::size_t>(std::lround(work_data.height * scale)));
 		DirectX::ScratchImage resized;
 		if (FAILED(DirectX::Resize(*work.GetImage(0, 0, 0), width, height, DirectX::TEX_FILTER_DEFAULT, resized)))
 			return false;

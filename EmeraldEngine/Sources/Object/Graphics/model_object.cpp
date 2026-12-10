@@ -111,13 +111,13 @@ void model_object::fixed_update(float elapsed_time)
 	if (clips && animation_index < clips->size())
 	{
 		const animation::clip& clip = (*clips)[animation_index];
-		float previous_time = (std::min)(animation_time, clip.end_time);
+		float previous_time = std::min(animation_time, clip.end_time);
 		animation_time += elapsed_time * animation_speed;
 		if (animation_loop && clip.end_time > 0.0f && animation_time > clip.end_time)
 		{
 			animation_time = fmodf(animation_time, clip.end_time);
 		}
-		float current_time = (std::min)(animation_time, clip.end_time);
+		float current_time = std::min(animation_time, clip.end_time);
 
 		update_node_animation(clip, current_time, previous_time);
 		update_morph_animation(clip, current_time, previous_time);
@@ -253,7 +253,7 @@ float model_object::get_animation_speed() const
 
 void model_object::set_animation_speed(float animation_speed)
 {
-	this->animation_speed = animation_speed;
+	this->animation_speed = std::max(animation_speed, 0.0f);
 }
 
 std::vector<std::string_view> model_object::get_animation_names() const
@@ -675,7 +675,7 @@ void model_object::update_animator(float elapsed_time)
 
 	//	ÉÇÅ[ÉtìKâû
 	std::vector<model_instance::morph>& morphes = model_instance->get_morphes();
-	const size_t morph_count = (std::min)(morphes.size(), animator_pose.morphs.size());
+	const size_t morph_count = std::min(morphes.size(), animator_pose.morphs.size());
 	for (size_t index = 0; index < morph_count; ++index)
 	{
 		morphes[index].weight = animator_pose.morphs[index];

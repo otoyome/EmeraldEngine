@@ -48,13 +48,13 @@ namespace
 
 float color_space::convert_srgb_to_linear(float value)
 {
-	value = (std::max)(value, 0.0f);
+	value = std::max(value, 0.0f);
 	return value < 0.04045f ? value / 12.92f : std::pow((value + 0.055f) / 1.055f, 2.4f);
 }
 
 float color_space::convert_linear_to_srgb(float value)
 {
-	value = (std::max)(value, 0.0f);
+	value = std::max(value, 0.0f);
 	return value < 0.0031308f ? value * 12.92f : 1.055f * std::pow(value, 1.0f / 2.4f) - 0.055f;
 }
 

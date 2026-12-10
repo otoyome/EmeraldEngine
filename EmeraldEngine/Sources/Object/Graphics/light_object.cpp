@@ -75,7 +75,7 @@ void light_object::imgui_render_light_parameters()
 	}
 	float intensity = light->get_intensity();
 	if (ImGui::DragFloat("intensity", &intensity, 1.0f, 0.0f, FLT_MAX, "%.3f"))
-		light->set_intensity((std::max)(intensity, 0.0f));
+		light->set_intensity(std::max(intensity, 0.0f));
 	ImGui::SameLine();
 	ImGui::TextDisabled("[%s]", magic_enum::enum_name(light->get_unit_mode()).data());
 
@@ -98,8 +98,8 @@ void light_object::imgui_render_light_parameters()
 		//	色温度の色見本
 		//	Rec.2020 → Rec.709 → sRGB、最大成分を 1 にして色味だけを見せる
 		math::vector3f swatch = color_space::convert_gamut(light_utility::get_temperature_color(kelvin), color_space::gamuts::rec2020, color_space::gamuts::rec709);
-		swatch = math::vector3f((std::max)(swatch[0], 0.0f), (std::max)(swatch[1], 0.0f), (std::max)(swatch[2], 0.0f));
-		const float maximum = (std::max)({ swatch[0], swatch[1], swatch[2], 1e-6f });
+		swatch = math::vector3f(std::max(swatch[0], 0.0f), std::max(swatch[1], 0.0f), std::max(swatch[2], 0.0f));
+		const float maximum = std::max({ swatch[0], swatch[1], swatch[2], 1e-6f });
 		swatch = color_space::convert_linear_to_srgb(swatch * (1.0f / maximum));
 		ImGui::SameLine();
 		ImGui::ColorButton("##kelvin_color", ImVec4(swatch[0], swatch[1], swatch[2], 1.0f), ImGuiColorEditFlags_NoTooltip);
@@ -444,7 +444,7 @@ void light_object::deserialize(cereal::JSONInputArchive& archive)
 	light->set_color(color);
 	light->set_kelvin(kelvin);
 	light->set_max_draw_distance(max_draw_distance);
-	const size_t bias_count = (std::min)(shadow_biases.size(), static_cast<size_t>(common_pipeline_states::shadow_map_max));
+	const size_t bias_count = std::min(shadow_biases.size(), static_cast<size_t>(common_pipeline_states::shadow_map_max));
 	for (size_t index = 0; index < bias_count; ++index)
 		light->set_shadow_bias(static_cast<int>(index), shadow_biases[index]);
 }

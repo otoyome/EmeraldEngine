@@ -137,5 +137,5 @@ float exposure_controller::calculate_iso_speed(float Sv)
 
 float exposure_controller::calculate_Bv(float luminance)
 {
-	return std::log2((std::max)(luminance, 1e-6f) / (sensitivity_value_n * sensitivity_value_k));
+	return std::log2(std::max(luminance, 1e-6f) / (sensitivity_value_n * sensitivity_value_k));
 }

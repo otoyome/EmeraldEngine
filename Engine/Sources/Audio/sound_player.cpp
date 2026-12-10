@@ -263,8 +263,8 @@ audio::sound_handle audio::sound_player::start_core(const std::shared_ptr<const 
 	std::uniform_real_distribution<float> pitch_distribution(-cue->pitch_random, cue->pitch_random);
 
 	const std::string& file_path = cue->files[file_distribution(random)];
-	const float volume = (std::max)(cue->volume + volume_distribution(random), 0.0f);
-	const float pitch = (std::max)(cue->pitch + pitch_distribution(random), 0.01f);
+	const float volume = std::max(cue->volume + volume_distribution(random), 0.0f);
+	const float pitch = std::max(cue->pitch + pitch_distribution(random), 0.01f);
 
 	auto* manager = audio_manager::instance();
 	if (cue->target_bus == bus::bgm)

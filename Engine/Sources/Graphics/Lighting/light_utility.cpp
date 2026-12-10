@@ -69,7 +69,7 @@ double light_utility::calculate_spot_light_solid_angle(double cos_half_angle)
 {
 	//	0 sr ÇæÇ∆ïœä∑Ç≈Ç´Ç»Ç¢ÇÃÇ≈â∫å¿Çê›ÇØÇÈ
 	const double solid_angle = 2.0 * pi * (1.0 - cos_half_angle);
-	return (std::max)(solid_angle, 1e-6);
+	return std::max(solid_angle, 1e-6);
 }
 
 double light_utility::convert_spot_light_lumen_to_candela(double lumen, double cos_half_angle)
@@ -111,7 +111,7 @@ math::vector3f light_utility::get_temperature_color(int kelvin)
 	const math::float2 xy = get_temperature_chromaticity(kelvin);
 	const math::vector3f xyz(xy[0] / xy[1], 1.0f, (1.0f - xy[0] - xy[1]) / xy[1]);
 	math::vector3f color = color_space::convert_xyz_to_gamut(xyz, color_space::gamuts::rec2020);
-	color = math::vector3f((std::max)(color[0], 0.0f), (std::max)(color[1], 0.0f), (std::max)(color[2], 0.0f));
+	color = math::vector3f(std::max(color[0], 0.0f), std::max(color[1], 0.0f), std::max(color[2], 0.0f));
 	return normalize_luminance_rec2020(color);
 }
 

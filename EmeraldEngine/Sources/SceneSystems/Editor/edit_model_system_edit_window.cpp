@@ -939,7 +939,7 @@ void edit_model_system::on_mouse_left_down_and_hold(const editor_camera_object::
 			bool is_change = false;
 			auto positions = reinterpret_cast<math::float3*>(position_buffer.row_data.data());
 			auto colors = reinterpret_cast<math::float4*>(color_buffer.row_data.data());
-			const size_t vertex_count = (std::min)(position_buffer.count(), color_buffer.count());
+			const size_t vertex_count = std::min(position_buffer.count(), color_buffer.count());
 			for (size_t index = 0; index < vertex_count; ++index)
 			{
 				auto p = positions + index;
