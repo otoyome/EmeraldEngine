@@ -259,6 +259,19 @@ void spatial_object::imgui_render_core()
 		if (ImGui::DragScalarN("scale", ImGuiDataType_Double, &scale.x, 3, 0.01f))
 			set_local_scale(scale);
 	}
+
+	//	ワールド姿勢(確認用の読み取り専用)
+	{
+		const math::vector3d world_translation = get_world_translation();
+		const math::rotatord world_euler = get_world_euler();
+		double translation[3] = { world_translation.x, world_translation.y, world_translation.z };
+		double degrees[3] = { math::angle::to_degree(world_euler.x), math::angle::to_degree(world_euler.y), math::angle::to_degree(world_euler.z) };
+
+		ImGui::BeginDisabled();
+		ImGui::DragScalarN("world translation", ImGuiDataType_Double, translation, 3);
+		ImGui::DragScalarN("world rotation", ImGuiDataType_Double, degrees, 3);
+		ImGui::EndDisabled();
+	}
 }
 #endif	//	defined(USE_IMGUI)
 

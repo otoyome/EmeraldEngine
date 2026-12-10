@@ -96,6 +96,8 @@ namespace animator
 			const animation::event* source = nullptr;	//	イベント本体
 		};
 
+
+
 	public:
 		//	アニメーション対象取得
 		const animation::target_ptr& get_target() const { return target; }
