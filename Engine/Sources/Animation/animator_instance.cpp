@@ -182,6 +182,27 @@ animator::instance::instance(animation::target_ptr target)
 		if (it != node_names.end())
 			root_nodes[index] = static_cast<size_t>(std::distance(node_names.begin(), it));
 	}
+
+	//	グローバル行列を求める
+	const std::vector<size_t>& parent_indices = this->target->get_parent_indices();
+	const std::vector<animation::node>& initial_pose = this->target->get_rest_pose();
+	root_spaces.assign(clips->size(), root_space{});
+	for (size_t index = 0; index < root_nodes.size(); ++index)
+	{
+		const size_t node_index = root_nodes[index];
+		if (node_index >= parent_indices.size())
+			continue;
+
+		math::matrixf parent_transform;
+		size_t parent = parent_indices[node_index];
+		while (parent < initial_pose.size())
+		{
+			const animation::node& node = initial_pose[parent];
+			parent_transform = parent_transform * math::matrixf::affine_transformation(node.scale, math::quaternionf(node.rotation), node.translation);
+			parent = parent < parent_indices.size() ? parent_indices[parent] : animation::target::invalid_index;
+		}
+		root_spaces[index] = { parent_transform, parent_transform.inverted() };
+	}
 }
 
 animator::instance::~instance()
@@ -387,7 +408,7 @@ void animator::instance::accumulate(size_t clip_index, float weight, const state
 	//	ルートモーション
 	const size_t root_index = clip_index < root_nodes.size() ? root_nodes[clip_index] : animation::target::invalid_index;
 	if (root_index < sample_pose.size())
-		accumulate_root_motion(*clip, root_index, weight, clock, state);
+		accumulate_root_motion(*clip, root_index, root_spaces[clip_index], weight, clock, state);
 
 	const size_t count = (std::min)(rest_pose.size(), sample_pose.size());
 	for (size_t index = 0; index < count; ++index)
@@ -429,7 +450,7 @@ void animator::instance::accumulate(size_t clip_index, float weight, const state
 	total_weight += weight;
 }
 
-void animator::instance::accumulate_root_motion(const animation::clip& clip, size_t node_index, float weight, const state_graph::state_clock& clock, const animation_state_node& state) const
+void animator::instance::accumulate_root_motion(const animation::clip& clip, size_t node_index, const root_space& space, float weight, const state_graph::state_clock& clock, const animation_state_node& state) const
 {
 	const std::vector<animation::node>& rest_pose = target->get_rest_pose();
 	const auto sample = [&](float time)
@@ -474,28 +495,34 @@ void animator::instance::accumulate_root_motion(const animation::clip& clip, siz
 		rotation *= math::quaternionf(current.rotation) * math::quaternionf(begin.rotation).inverted();
 	}
 
-	//	クリップの設定で使わない成分を消す
+	//	親のグローバル空間に直してから使わない成分を消す
+	math::vector3f global_translation = math::vector3f::transform_normal(math::vector3f(translation), space.parent);
 	if (!clip.root_motion_xz)
 	{
-		translation.x = 0.0f;
-		translation.z = 0.0f;
+		global_translation.x = 0.0f;
+		global_translation.z = 0.0f;
 	}
 	if (!clip.root_motion_y)
 	{
-		translation.y = 0.0f;
+		global_translation.y = 0.0f;
 	}
+	translation = global_translation.to_float3();
 	const math::float4 rotation_value = clip.root_rotation ? rotation.to_float4() : math::float4(0.0f, 0.0f, 0.0f, 1.0f);
 
-	//	姿勢から取り出した分は消す
+	//	姿勢から取り出した分もグローバル空間で消す
 	animation::node& stripped = sample_pose[node_index];
-	if (clip.root_motion_xz)
 	{
-		stripped.translation.x = 0.0f;
-		stripped.translation.z = 0.0f;
-	}
-	if (clip.root_motion_y)
-	{
-		stripped.translation.y = 0.0f;
+		math::vector3f global_position = math::vector3f::transform(math::vector3f(stripped.translation), space.parent).to_vector3();
+		if (clip.root_motion_xz)
+		{
+			global_position.x = 0.0f;
+			global_position.z = 0.0f;
+		}
+		if (clip.root_motion_y)
+		{
+			global_position.y = 0.0f;
+		}
+		stripped.translation = math::vector3f::transform(global_position, space.inverse_parent).to_vector3().to_float3();
 	}
 	if (clip.root_rotation)
 	{

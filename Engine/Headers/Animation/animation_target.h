@@ -24,6 +24,9 @@ namespace animation
 		//	ノードの初期姿勢取得
 		const std::vector<animation::node>& get_rest_pose() const { return rest_pose; }
 
+		//	ノードの親番号一覧取得
+		const std::vector<size_t>& get_parent_indices() const { return parent_indices; }
+
 		//	モーフ名一覧取得
 		const std::vector<std::string>& get_morph_names() const { return morph_names; }
 
@@ -33,6 +36,7 @@ namespace animation
 	protected:
 		std::vector<std::string> node_names;	//	ノード名一覧
 		std::vector<animation::node> rest_pose;	//	ノードの初期姿勢
+		std::vector<size_t> parent_indices;		//	ノードの親番号一覧
 		std::vector<std::string> morph_names;	//	モーフ名一覧
 	};
 

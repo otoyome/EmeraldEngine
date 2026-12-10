@@ -582,8 +582,8 @@ void model_object::update_animator(float elapsed_time)
 	const animation::root_motion& root = animator_pose.root;
 	if (root.node != animation::target::invalid_index)
 	{
-		const math::vector3f global_translation = math::vector3f::transform_normal(root.translation, get_root_parent_transform(root.node));
-		apply_root_translation(global_translation, elapsed_time);
+		//	ƒ[ƒ‹ƒh‚Ö•ÏŠ·‚µ‚Ä”½‰f
+		apply_root_translation(math::vector3f(root.translation), elapsed_time);
 		apply_root_rotation(root.rotation, elapsed_time);
 	}
 

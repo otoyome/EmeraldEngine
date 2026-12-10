@@ -96,7 +96,12 @@ namespace animator
 			const animation::event* source = nullptr;	//	イベント本体
 		};
 
-
+		//	ルートノードの親空間
+		struct root_space
+		{
+			math::matrixf parent;			//	親のグローバル行列
+			math::matrixf inverse_parent;	//	その逆行列
+		};
 
 	public:
 		//	アニメーション対象取得
@@ -134,7 +139,7 @@ namespace animator
 		void accumulate(size_t clip_index, float weight, const state_graph::state_clock& clock, const animation_state_node& state) const;
 
 		//	ルートモーションを取り出して積む
-		void accumulate_root_motion(const animation::clip& clip, size_t node_index, float weight, const state_graph::state_clock& clock, const animation_state_node& state) const;
+		void accumulate_root_motion(const animation::clip& clip, size_t node_index, const root_space& space, float weight, const state_graph::state_clock& clock, const animation_state_node& state) const;
 
 	private:
 		animation::target_ptr target;							//	アニメーション対象
@@ -145,6 +150,7 @@ namespace animator
 		std::vector<std::vector<event_entry>> clip_events;		//	イベントリスト
 		std::shared_ptr<event_table> event_handlers;			//	イベントハンドル
 		std::vector<size_t> root_nodes;							//	クリップごとのルートモーションのノード
+		std::vector<root_space> root_spaces;					//	クリップごとのルートノードの親空間
 
 	private:	//	作業用
 		const std::vector<data::animation>* building_animations;				//	構築用

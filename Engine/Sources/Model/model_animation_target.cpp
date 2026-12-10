@@ -20,6 +20,7 @@ model_animation_target::model_animation_target(model_resource_ptr resource)
 	const std::vector<model_resource::node>& nodes = this->resource->get_nodes();
 	node_names.resize(nodes.size());
 	rest_pose.resize(nodes.size());
+	parent_indices.resize(nodes.size());
 	for (size_t index = 0; index < nodes.size(); ++index)
 	{
 		auto pose = rest_pose.data() + index;
@@ -28,6 +29,7 @@ model_animation_target::model_animation_target(model_resource_ptr resource)
 		pose->rotation = node->rotation;
 		pose->translation = node->translation;
 		node_names[index] = node->name;
+		parent_indices[index] = node->parent_index == model_resource::invalid_id ? invalid_index : node->parent_index;
 	}
 
 	//	ÉÇÅ[ÉtñºéÊìæ
