@@ -169,6 +169,19 @@ animator::instance::instance(animation::target_ptr target)
 			entries.push_back({ core::generate_hash(event.function_name), phase, &event });
 		}
 	}
+
+	//	ルートモーションのノードを名前で引いておく
+	const std::vector<std::string>& node_names = this->target->get_node_names();
+	root_nodes.assign(clips->size(), animation::target::invalid_index);
+	for (size_t index = 0; index < clips->size(); ++index)
+	{
+		const animation::clip& clip = (*clips)[index];
+		if (!clip.root_motion_xz && !clip.root_motion_y && !clip.root_rotation)
+			continue;
+		const auto it = std::find(node_names.begin(), node_names.end(), clip.root_motion_node_name);
+		if (it != node_names.end())
+			root_nodes[index] = static_cast<size_t>(std::distance(node_names.begin(), it));
+	}
 }
 
 animator::instance::~instance()
@@ -210,6 +223,10 @@ bool animator::instance::evaluate(animation::pose& out) const
 	blend_pose.nodes.assign(rest_pose.size(), zero);
 	blend_pose.morphs.assign(target->get_morph_names().size(), 0.0f);
 	total_weight = 0.0f;
+	root_translation_sum = { 0.0f, 0.0f, 0.0f };
+	root_rotation_sum = { 0.0f, 0.0f, 0.0f, 0.0f };
+	root_node_weight = 0.0f;
+	root_node = animation::target::invalid_index;
 
 	//	再生中のステート処理
 	for (const state_graph::active_state& active : layer->get_active_states())
@@ -219,17 +236,16 @@ bool animator::instance::evaluate(animation::pose& out) const
 
 		//	ブレンド処理
 		const animation_state_node& state = static_cast<const animation_state_node&>(*active.node);
-		const double normalized = active.clock.get_normalized_time();
 		if (state.get_blend_tree())
 		{
 			//	ブレンドツリーの分クリップを処理して蓄積
 			for (const state_graph::blend_weight& child : active.blend_weights)
-				accumulate(find_clip(child.name), active.weight * child.weight, normalized, state);
+				accumulate(find_clip(child.name), active.weight * child.weight, active.clock, state);
 		}
 		else
 		{
 			//	クリップ名から蓄積
-			accumulate(state.get_clip(), active.weight, normalized, state);
+			accumulate(state.get_clip(), active.weight, active.clock, state);
 		}
 	}
 	if (total_weight <= 0.0f)
@@ -253,6 +269,17 @@ bool animator::instance::evaluate(animation::pose& out) const
 	out.morphs.resize(blend_pose.morphs.size());
 	for (size_t index = 0; index < out.morphs.size(); ++index)
 		out.morphs[index] = blend_pose.morphs[index] * inverse;
+
+	//	ルートモーションも姿勢と同じく正規化
+	out.root = {};
+	if (root_node != animation::target::invalid_index)
+	{
+		out.root.node = root_node;
+		out.root.translation = { root_translation_sum.x * inverse, root_translation_sum.y * inverse, root_translation_sum.z * inverse };
+		const math::float4& q = root_rotation_sum;
+		const float length = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+		out.root.rotation = length > FLT_EPSILON ? math::float4(q.x / length, q.y / length, q.z / length, q.w / length) : math::float4(0.0f, 0.0f, 0.0f, 1.0f);
+	}
 
 	return true;
 }
@@ -344,18 +371,23 @@ void animator::instance::on_state_advanced(const state_graph::layer& source_laye
 	}
 }
 
-void animator::instance::accumulate(size_t clip_index, float weight, double normalized, const animation_state_node& state) const
+void animator::instance::accumulate(size_t clip_index, float weight, const state_graph::state_clock& clock, const animation_state_node& state) const
 {
 	const animation::clip* clip = get_clip(clip_index);
 	if (!clip || weight <= 0.0f)
 		return;
 
-	const float time = std::clamp(state.compute_clip_time(normalized, clip->end_time), 0.0f, (std::max)(clip->end_time, 0.0f));
+	const float time = std::clamp(state.compute_clip_time(clock.get_normalized_time(), clip->end_time), 0.0f, (std::max)(clip->end_time, 0.0f));
 
 	//	ノード
 	const std::vector<animation::node>& rest_pose = target->get_rest_pose();
 	sample_pose = rest_pose;
 	clip->compute_animation(sample_pose, time);
+
+	//	ルートモーション
+	const size_t root_index = clip_index < root_nodes.size() ? root_nodes[clip_index] : animation::target::invalid_index;
+	if (root_index < sample_pose.size())
+		accumulate_root_motion(*clip, root_index, weight, clock, state);
 
 	const size_t count = (std::min)(rest_pose.size(), sample_pose.size());
 	for (size_t index = 0; index < count; ++index)
@@ -395,6 +427,95 @@ void animator::instance::accumulate(size_t clip_index, float weight, double norm
 	}
 
 	total_weight += weight;
+}
+
+void animator::instance::accumulate_root_motion(const animation::clip& clip, size_t node_index, float weight, const state_graph::state_clock& clock, const animation_state_node& state) const
+{
+	const std::vector<animation::node>& rest_pose = target->get_rest_pose();
+	const auto sample = [&](float time)
+	{
+		animation::node out = rest_pose[node_index];
+		clip.compute_animation(out, node_index, time);
+		return out;
+	};
+	const auto sub = [](const math::float3& a, const math::float3& b) { return math::float3{ a.x - b.x, a.y - b.y, a.z - b.z }; };
+
+	//	前回のクリップ内の時間と、ループで先頭に戻った回数
+	const double previous_normalized = clock.get_previous_normalized_time();
+	const double current_normalized = clock.get_normalized_time();
+	const float previous_time = std::clamp(state.compute_clip_time(previous_normalized, clip.end_time), 0.0f, (std::max)(clip.end_time, 0.0f));
+	const int loops = state.is_loop() ? static_cast<int>(std::floor(current_normalized) - std::floor(previous_normalized)) : 0;
+
+	const animation::node begin = sample(0.0f);
+	const animation::node previous = sample(previous_time);
+	const animation::node current = sample_pose[node_index];
+
+	//	差分
+	math::float3 translation;
+	math::quaternionf rotation;
+	if (loops <= 0)
+	{
+		translation = sub(current.translation, previous.translation);
+		rotation = math::quaternionf(current.rotation) * math::quaternionf(previous.rotation).inverted();
+	}
+	else
+	{
+		const animation::node end = sample(clip.end_time);
+		const math::float3 lap = sub(end.translation, begin.translation);
+		const math::float3 head = sub(end.translation, previous.translation);
+		const math::float3 tail = sub(current.translation, begin.translation);
+		const float laps = static_cast<float>(loops - 1);
+		translation = math::float3{ head.x + lap.x * laps + tail.x, head.y + lap.y * laps + tail.y, head.z + lap.z * laps + tail.z };
+
+		const math::quaternionf lap_rotation = math::quaternionf(end.rotation) * math::quaternionf(begin.rotation).inverted();
+		rotation = math::quaternionf(end.rotation) * math::quaternionf(previous.rotation).inverted();
+		for (int lap_index = 1; lap_index < loops; ++lap_index)
+			rotation *= lap_rotation;
+		rotation *= math::quaternionf(current.rotation) * math::quaternionf(begin.rotation).inverted();
+	}
+
+	//	クリップの設定で使わない成分を消す
+	if (!clip.root_motion_xz)
+	{
+		translation.x = 0.0f;
+		translation.z = 0.0f;
+	}
+	if (!clip.root_motion_y)
+	{
+		translation.y = 0.0f;
+	}
+	const math::float4 rotation_value = clip.root_rotation ? rotation.to_float4() : math::float4(0.0f, 0.0f, 0.0f, 1.0f);
+
+	//	姿勢から取り出した分は消す
+	animation::node& stripped = sample_pose[node_index];
+	if (clip.root_motion_xz)
+	{
+		stripped.translation.x = 0.0f;
+		stripped.translation.z = 0.0f;
+	}
+	if (clip.root_motion_y)
+	{
+		stripped.translation.y = 0.0f;
+	}
+	if (clip.root_rotation)
+	{
+		stripped.rotation = begin.rotation;
+	}
+
+	//	重みを掛けて積む
+	root_translation_sum.x += translation.x * weight;
+	root_translation_sum.y += translation.y * weight;
+	root_translation_sum.z += translation.z * weight;
+	const float sign = rotation_value.w < 0.0f ? -weight : weight;	//	正にそろえる
+	root_rotation_sum.x += rotation_value.x * sign;
+	root_rotation_sum.y += rotation_value.y * sign;
+	root_rotation_sum.z += rotation_value.z * sign;
+	root_rotation_sum.w += rotation_value.w * sign;
+	if (weight > root_node_weight)
+	{
+		root_node_weight = weight;
+		root_node = node_index;
+	}
 }
 
 #if defined(USE_IMGUI)

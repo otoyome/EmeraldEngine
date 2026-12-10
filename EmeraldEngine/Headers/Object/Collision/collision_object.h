@@ -5,8 +5,9 @@
 
 #include <mutex>
 
-//	当たり判定オブジェクト
 class engine_context;
+
+//	当たり判定オブジェクト
 class collision_object : public std::enable_shared_from_this<collision_object>
 {
 public:

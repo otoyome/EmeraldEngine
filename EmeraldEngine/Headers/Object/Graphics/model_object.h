@@ -121,6 +121,11 @@ private:
 	void change_model(std::string_view file_path);
 	void change_animator(std::string_view file_path);
 
+private:	//	ルートモーションの反映
+	math::matrixf get_root_parent_transform(size_t node_index) const;
+	void apply_root_translation(const math::vector3f& global_translation, float delta_time);
+	void apply_root_rotation(const math::float4& local_rotation, float delta_time);
+
 private:	//	シリアライズ
 	friend class game_object_serializer;
 	template<class Archive>

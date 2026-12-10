@@ -18,12 +18,16 @@ model_animation_target::model_animation_target(model_resource_ptr resource)
 
 	//	ノードの初期姿勢取得
 	const std::vector<model_resource::node>& nodes = this->resource->get_nodes();
+	node_names.resize(nodes.size());
 	rest_pose.resize(nodes.size());
 	for (size_t index = 0; index < nodes.size(); ++index)
 	{
-		rest_pose[index].scale = nodes[index].scale;
-		rest_pose[index].rotation = nodes[index].rotation;
-		rest_pose[index].translation = nodes[index].translation;
+		auto pose = rest_pose.data() + index;
+		auto node = nodes.data() + index;
+		pose->scale = node->scale;
+		pose->rotation = node->rotation;
+		pose->translation = node->translation;
+		node_names[index] = node->name;
 	}
 
 	//	モーフ名取得

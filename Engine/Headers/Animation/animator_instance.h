@@ -128,8 +128,11 @@ namespace animator
 		void on_state_advanced(const state_graph::layer& source_layer, const state_graph::active_state& state) override;
 
 	private:
-		//	1クリップ分の姿勢を蓄積
-		void accumulate(size_t clip_index, float weight, double normalized, const animation_state_node& state) const;
+		//	姿勢を蓄積
+		void accumulate(size_t clip_index, float weight, const state_graph::state_clock& clock, const animation_state_node& state) const;
+
+		//	ルートモーションを取り出して積む
+		void accumulate_root_motion(const animation::clip& clip, size_t node_index, float weight, const state_graph::state_clock& clock, const animation_state_node& state) const;
 
 	private:
 		animation::target_ptr target;							//	アニメーション対象
@@ -139,13 +142,18 @@ namespace animator
 		std::vector<std::vector<size_t>> morph_slots;			//	モーフトラック番号
 		std::vector<std::vector<event_entry>> clip_events;		//	イベントリスト
 		std::shared_ptr<event_table> event_handlers;			//	イベントハンドル
+		std::vector<size_t> root_nodes;							//	クリップごとのルートモーションのノード
 
 	private:	//	作業用
-		const std::vector<data::animation>* building_animations;	//	構築用
-		mutable std::vector<animation::node> sample_pose;			//	サンプリングノード情報
-		mutable std::vector<animation::morph> sample_morphs;		//	サンプリングモーフ情報
-		mutable animation::pose blend_pose;							//	ブレンドポーズ情報
-		mutable float total_weight = 0.0f;							//	合計ウェイト
+		const std::vector<data::animation>* building_animations;				//	構築用
+		mutable std::vector<animation::node> sample_pose;						//	サンプリングノード情報
+		mutable std::vector<animation::morph> sample_morphs;					//	サンプリングモーフ情報
+		mutable animation::pose blend_pose;										//	ブレンドポーズ情報
+		mutable float total_weight = 0.0f;										//	合計ウェイト
+		mutable math::float3 root_translation_sum = { 0.0f, 0.0f, 0.0f };		//	ルートの移動の合計
+		mutable math::float4 root_rotation_sum = { 0.0f, 0.0f, 0.0f, 0.0f };	//	ルートの回転の合計
+		mutable float root_node_weight = 0.0f;									//	ルートのノードを決めたクリップの重み
+		mutable size_t root_node = animation::target::invalid_index;			//	一番重いクリップのルートのノード
 	};
 
 	using instance_ptr = std::shared_ptr<instance>;

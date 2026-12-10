@@ -379,9 +379,6 @@ void model_object::update_node_animation(const animation::clip& clip, float curr
 		size_t node_index = model_instance->get_node_index_by_name(clip.root_motion_node_name);
 		if (node_index != model_resource::invalid_id)
 		{
-			//	ワールド行列
-			const math::matrixf world_transform = get_world().to_relative_matrix(get_world_translation());
-
 			model_instance::node_animation& current_node_animation = current_node_animations[node_index];
 			model_instance::node_animation begin_node_animation, previous_node_animation, end_node_animation;
 			bool is_end_compite_animation = false;
@@ -411,14 +408,7 @@ void model_object::update_node_animation(const animation::clip& clip, float curr
 				}
 
 				//	親のノード空間へ移動
-				math::matrixf parent_global_transform;
-				if (model_instance->get_nodes()[node_index].parent_index != model_resource::invalid_id)
-				{
-					auto& nodes = model_instance->get_nodes();
-					auto& node = nodes[node_index];
-					auto& parent_node = nodes[node.parent_index];
-					parent_global_transform = math::matrixf(parent_node.global_transform);
-				}
+				const math::matrixf parent_global_transform = get_root_parent_transform(node_index);
 				math::vector3f global_translation = math::vector3f::transform_normal(local_translation, parent_global_transform);
 
 				//	アニメーション側から情報を破棄
@@ -448,17 +438,8 @@ void model_object::update_node_animation(const animation::clip& clip, float curr
 					current_node_animation.translation = math::vector3f::transform(global_position, inverse_parent_global_transform).to_vector3().to_float3();
 				}
 
-				//	グローバル空間での移動ベクトルをワールド空間に移動させる
-				const math::float3 world_translation = math::vector3f::transform_normal(global_translation, world_transform).to_float3();
-				// 位置を更新
-				if (apply_root_animation_transform)
-				{
-					set_world_translation(get_world_translation() + math::vector3d(world_translation));
-				}
-
-				//	コールバック呼び出し
-				if (on_root_animation_translation)
-					on_root_animation_translation(world_translation, delta_time);
+				//	グローバル空間での移動をワールド空間にして反映する
+				apply_root_translation(global_translation, delta_time);
 			}
 
 			if (clip.root_rotation)
@@ -483,20 +464,8 @@ void model_object::update_node_animation(const animation::clip& clip, float curr
 				//	ローカル回転量を破棄
 				current_node_animation.rotation = begin_node_animation.rotation;
 
-				//	ワールド回転更新
-				const math::float4 local_rotation = local_rotation_quaternion.to_float4();
-				if (apply_root_animation_transform)
-				{
-					const math::rotatord local_rotator{ math::rotatorf(math::quaternionf(local_rotation)) };
-					math::rotatord rotator = get_world_euler();
-					rotator.x = math::angle::normalize(rotator.x + local_rotator.x);
-					rotator.y = math::angle::normalize(rotator.y + local_rotator.y);
-					rotator.z = math::angle::normalize(rotator.z + local_rotator.z);
-					set_world_euler(rotator);
-				}
-				//	コールバック呼び出し
-				if (on_root_animation_rotation)
-					on_root_animation_rotation(local_rotation, delta_time);
+				//	回転をオブジェクトに反映する
+				apply_root_rotation(local_rotation_quaternion.to_float4(), delta_time);
 			}
 		}
 	}
@@ -550,6 +519,40 @@ void model_object::update_morph_animation(const animation::clip& clip, float cur
 	}
 }
 
+math::matrixf model_object::get_root_parent_transform(size_t node_index) const
+{
+	const auto& nodes = model_instance->get_nodes();
+	if (node_index >= nodes.size() || nodes[node_index].parent_index == model_resource::invalid_id)
+		return math::matrixf();
+	return math::matrixf(nodes[nodes[node_index].parent_index].global_transform);
+}
+
+void model_object::apply_root_translation(const math::vector3f& global_translation, float delta_time)
+{
+	//	グローバル空間での移動をワールド空間にして反映する
+	const math::matrixf world_transform = get_world().to_relative_matrix(get_world_translation());
+	const math::float3 world_translation = math::vector3f::transform_normal(global_translation, world_transform).to_float3();
+	if (apply_root_animation_transform)
+		set_world_translation(get_world_translation() + math::vector3d(world_translation));
+	if (on_root_animation_translation)
+		on_root_animation_translation(world_translation, delta_time);
+}
+
+void model_object::apply_root_rotation(const math::float4& local_rotation, float delta_time)
+{
+	if (apply_root_animation_transform)
+	{
+		const math::rotatord local_rotator{ math::rotatorf(math::quaternionf(local_rotation)) };
+		math::rotatord rotator = get_world_euler();
+		rotator.x = math::angle::normalize(rotator.x + local_rotator.x);
+		rotator.y = math::angle::normalize(rotator.y + local_rotator.y);
+		rotator.z = math::angle::normalize(rotator.z + local_rotator.z);
+		set_world_euler(rotator);
+	}
+	if (on_root_animation_rotation)
+		on_root_animation_rotation(local_rotation, delta_time);
+}
+
 #if defined(USE_IMGUI)
 void model_object::register_animator_debug()
 {
@@ -574,6 +577,15 @@ void model_object::update_animator(float elapsed_time)
 	animator_instance->update(elapsed_time);
 	if (!animator_instance->evaluate(animator_pose))
 		return;
+
+	//	ルートモーション
+	const animation::root_motion& root = animator_pose.root;
+	if (root.node != animation::target::invalid_index)
+	{
+		const math::vector3f global_translation = math::vector3f::transform_normal(root.translation, get_root_parent_transform(root.node));
+		apply_root_translation(global_translation, elapsed_time);
+		apply_root_rotation(root.rotation, elapsed_time);
+	}
 
 	//	ノード適応
 	std::swap(current_node_animations, animator_pose.nodes);
